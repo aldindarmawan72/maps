@@ -17,4 +17,17 @@ namespace Config {
   constexpr unsigned long HOME_DISPLAY_MS = 15000; // 15 s HOME display per cycle
 }
 
+// WhatsApp notification overlay
+namespace ConfigWhatsApp {
+  constexpr unsigned long SHOW_DURATION_MS = 4000; // popup tampil 4 detik
+  // Icon ID WhatsApp dari aplikasi Chronos (lihat icon font NotoEmoji/Chronos).
+  // Bila tidak yakin, deteksi juga lewat kata kunci teks di bawah.
+  constexpr int ICON_ID_WHATSAPP = 20;
+  // DEBUG: tampilkan overlay untuk SEMUA notifikasi (verifikasi tampilan +
+  // lihat icon ID tiap app di Serial). Set false setelah dikonfigurasi.
+  constexpr bool SHOW_ALL = true;
+  // DEBUG: tampilkan popup contoh saat boot untuk menguji jalur render.
+  constexpr bool SELF_TEST = true;
+}
+
 #endif // CONFIG_H

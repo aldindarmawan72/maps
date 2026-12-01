@@ -1,4 +1,5 @@
 #include <Arduino.h>
+#include <esp_system.h>
 #include <vector>
 #include "Config.h"
 #include "LGFX_Config.h"
@@ -6,6 +7,7 @@
 #include "VietnameseFonts.h"
 #include "NavigationManagerLVGL.h"
 #include "BLEStatusOverlay.h"
+#include "WhatsAppOverlay.h"
 
 // ===== CONFIG =====
 namespace Config {
@@ -419,6 +421,28 @@ private:
       return;
     }
 
+    // ---- Musik mulai / ganti lagu: langsung tampil HOME (jam + kotak musik) ----
+    // Tanpa ini kotak musik baru terlihat setelah 1 siklus video penuh (~56 dtk).
+    static bool lastMusicActive = false;
+    static String lastMusicKey = "";
+    static unsigned long lastMusicSeenTime = 0;
+    if (musicActive) {
+      lastMusicSeenTime = currentTime;
+      MusicInfo music = chronosManager.getMusicInfo();
+      String musicKey = music.title + "|" + music.artist;
+      if (!lastMusicActive || musicKey != lastMusicKey) {
+        lastMusicActive = true;
+        lastMusicKey = musicKey;
+        if (_currentMode != PlayerMode::HOME) {
+          enterHome("musik mulai/ganti lagu");
+          return;
+        }
+      }
+    } else {
+      lastMusicActive = false;
+      lastMusicKey = "";
+    }
+
     // ---- Navigasi tidak aktif + musik aktif: siklus video <-> HOME ----
     if (musicActive) {
       _navIdleTimerActive = false;
@@ -445,14 +469,24 @@ private:
     }
 
     // ---- Navigasi tidak aktif + tidak ada musik: perilaku lama ----
-    _homeTimerActive = false;
-    _cycleJustCompleted = false;
-
     if (_currentMode == PlayerMode::HOME) {
-      // Musik berhenti saat di HOME: segera kembali ke video.
+      // Beri tenggang singkat: metadata musik kadang kosong sesaat saat update.
+      if (currentTime - lastMusicSeenTime < 3000) {
+        navManager.setDisplaySuspended(false);
+        ensureFullscreen(navManager);
+        navManager.drawFullscreenNavigation(chronosManager.getNavData());
+        return;
+      }
+
+      // Musik berhenti saat di HOME: kembali ke video.
+      _homeTimerActive = false;
+      _cycleJustCompleted = false;
       enterVideoLoop("musik berhenti saat di HOME");
       return;
     }
+
+    _homeTimerActive = false;
+    _cycleJustCompleted = false;
 
     if (!_navIdleTimerActive) {
       _navIdleTimerActive = true;
@@ -521,7 +555,16 @@ bool navigationInitialized = false;
 void setup() {
   Serial.begin(115200);
   Serial.println("Initializing...");
-  
+
+  // Diagnostik: alasan reset terakhir (panic/WDT/brownout) + log internal LVGL.
+  Serial.printf("[BOOT] reset reason: %d\n", (int)esp_reset_reason());
+  lv_log_register_print_cb([](const char* buf) {
+    Serial.print(buf);
+  });
+
+  // Watchdog loop: hang apa pun akan reboot otomatis, bukan diam hitam.
+  enableLoopWDT();
+
   // Khởi tạo LVGL Display
   LVGL_Display::getInstance().init();
   
@@ -541,12 +584,27 @@ void setup() {
 }
 
 void loop() {
+  feedLoopWDT();
+
+  // Statistik memori untuk mendeteksi kebocoran/fragmentasi (tiap 60 dtk).
+  static unsigned long lastMemLog = 0;
+  if (millis() - lastMemLog >= 60000) {
+    lastMemLog = millis();
+    lv_mem_monitor_t mon;
+    lv_mem_monitor(&mon);
+    Serial.printf("[MEM] heap=%u min=%u lvgl_used=%u%% frag=%u%% lvgl_free=%u\n",
+                  (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMinFreeHeap(),
+                  (unsigned)mon.used_pct, (unsigned)mon.frag_pct,
+                  (unsigned)mon.free_size);
+  }
+
   // Khởi tạo Navigation Manager sau 2 giây và chỉ một lần
   static unsigned long startTime = millis();
   
   if (!navigationInitialized && Config::NAVIGATION_ENABLED && (millis() - startTime >= 2000)) {
     NavigationManagerLVGL::getInstance().init(&LVGL_Display::getInstance());
     BLEStatusOverlay::getInstance().init(LVGL_Display::getInstance().getTft());
+    WhatsAppOverlay::getInstance().init();
     Serial.println("Navigation Manager initialized after 2 seconds");
     
     // Cập nhật ngay lập tức để tạo UI
@@ -598,4 +656,41 @@ void loop() {
   
   // Cập nhật video player
   VideoPlayer::getInstance().update();
+
+  // Overlay notifikasi WhatsApp: update tiap loop, lalu pastikan tetap di atas
+  // konten yang baru saja digambar (video LovyanGFX / layar navigasi LVGL).
+  if (navigationInitialized) {
+    // DEBUG self-test: tampilkan popup contoh sekali untuk uji jalur render.
+    if (ConfigWhatsApp::SELF_TEST) {
+      static bool tested = false;
+      static unsigned long initTime = millis();
+      if (!tested && millis() - initTime >= 8000) {
+        tested = true;
+        Notification demo;
+        demo.icon = ConfigWhatsApp::ICON_ID_WHATSAPP;
+        demo.title = "Tes WhatsApp";
+        demo.message = "Ini pesan uji coba overlay.";
+        WhatsAppOverlay::getInstance().enqueue(demo);
+        Serial.println("[WA] self-test popup enqueued");
+      }
+    }
+
+    WhatsAppOverlay& wa = WhatsAppOverlay::getInstance();
+    bool wasShowingBefore = wa.isShowing();
+    wa.update();
+    if (wa.isShowing()) {
+      wa.ensureOnTop();
+      // Video idle digambar langsung via LovyanGFX (bypass LVGL), sehingga
+      // overlay LVGL bisa tertimpa. Paksa redraw penuh + flush supaya popup
+      // tetap terlihat selama video berjalan.
+      bool videoMode = (VideoPlayer::getInstance().getMode() == PlayerMode::PLAYING);
+      if (videoMode) {
+        lv_obj_invalidate(lv_scr_act());
+        LVGL_Display::getInstance().update();
+      }
+    } else if (wasShowingBefore) {
+      // Baru saja selesai tampil: paksa render berikutnya menimpa sisa popup.
+      lv_obj_invalidate(lv_scr_act());
+    }
+  }
 }

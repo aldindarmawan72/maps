@@ -7,6 +7,7 @@
 #include "ChronosTypes.h"
 // Then include ChronosESP32 adapter
 #include "ChronosESP32Adapter.h"
+#include "WhatsAppOverlay.h"
 
 // Forward declarations
 class LGFX;
@@ -141,7 +142,27 @@ private:
         }
     }
     
+    // Deteksi apakah notifikasi berasal dari WhatsApp.
+    // Prioritas: icon ID dari aplikasi Chronos. Bila app mengirim icon generik,
+    // fallback ke pencocokan kata kunci (nama app WhatsApp / pengirim WhatsApp)
+    // pada field app/title/message.
+    static bool isWhatsAppNotification(const Notification& n) {
+        if (n.icon == ConfigWhatsApp::ICON_ID_WHATSAPP) {
+            return true;
+        }
+        if (n.app.equalsIgnoreCase("whatsapp")) {
+            return true;
+        }
+        // Fallback teks: beberapa ROM menyertakan label "WhatsApp" pada notifikasi.
+        if (n.title.indexOf("WhatsApp") >= 0 || n.message.indexOf("WhatsApp") >= 0) {
+            return true;
+        }
+        return false;
+    }
+
     // Callback khi nhận được thông báo
+    // CATATAN: berjalan di task NimBLE. Jangan sentuh LVGL di sini; cukup push ke
+    // antrean WhatsAppOverlay yang thread-safe.
     static void notificationCallbackHandler(Notification notification) {
         Serial.print("Notification received at ");
         Serial.println(notification.time);
@@ -151,6 +172,15 @@ private:
         Serial.println(notification.icon);
         Serial.println(notification.title);
         Serial.println(notification.message);
+
+        bool wa = isWhatsAppNotification(notification);
+        Serial.printf("[NOTIF] icon=%d app='%s' isWhatsApp=%d\n",
+                      notification.icon, notification.app.c_str(), wa ? 1 : 0);
+
+        if (wa || ConfigWhatsApp::SHOW_ALL) {
+            Serial.println("[WA] notification queued");
+            WhatsAppOverlay::getInstance().enqueue(notification);
+        }
     }
     
     // Callback khi nhận được thông tin thời gian
