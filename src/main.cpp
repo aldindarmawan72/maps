@@ -1,5 +1,6 @@
 #include <Arduino.h>
 #include <esp_system.h>
+#include <esp_core_dump.h>
 #include <vector>
 #include "Config.h"
 #include "LGFX_Config.h"
@@ -554,6 +555,58 @@ public:
 // Biến toàn cục để theo dõi trạng thái khởi tạo Navigation
 bool navigationInitialized = false;
 
+static void printCoreDumpSummary() {
+#if CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH && CONFIG_ESP_COREDUMP_DATA_FORMAT_ELF
+  esp_err_t err = esp_core_dump_image_check();
+  if (err == ESP_ERR_NOT_FOUND || err == ESP_ERR_INVALID_SIZE ||
+      err == ESP_ERR_INVALID_CRC) {
+    Serial.println("[COREDUMP] tidak ada core dump valid");
+    return;
+  }
+  if (err != ESP_OK) {
+    Serial.printf("[COREDUMP] cek gagal: %s\n", esp_err_to_name(err));
+    return;
+  }
+
+  esp_core_dump_summary_t *summary =
+      (esp_core_dump_summary_t *)malloc(sizeof(esp_core_dump_summary_t));
+  if (summary == nullptr) {
+    Serial.println("[COREDUMP] gagal alokasi memori");
+    return;
+  }
+
+  err = esp_core_dump_get_summary(summary);
+  if (err != ESP_OK) {
+    Serial.printf("[COREDUMP] baca gagal: %s\n", esp_err_to_name(err));
+    free(summary);
+    return;
+  }
+
+  Serial.println("===== COREDUMP SUMMARY =====");
+  Serial.printf("task=%s pc=0x%08X\n", summary->exc_task,
+                (unsigned)summary->exc_pc);
+  Serial.printf("mcause=0x%08X mtval=0x%08X ra=0x%08X sp=0x%08X\n",
+                (unsigned)summary->ex_info.mcause,
+                (unsigned)summary->ex_info.mtval,
+                (unsigned)summary->ex_info.ra,
+                (unsigned)summary->ex_info.sp);
+  Serial.printf("app_sha=%s\n", (const char *)summary->app_elf_sha256);
+  const uint32_t dumpSize = summary->exc_bt_info.dump_size;
+  Serial.printf("stackdump=%u bytes\n", (unsigned)dumpSize);
+  for (uint32_t i = 0; i < dumpSize; i += 16) {
+    Serial.printf("%08X:", (unsigned)i);
+    for (uint32_t j = 0; j < 16 && i + j < dumpSize; j++) {
+      Serial.printf(" %02X", summary->exc_bt_info.stackdump[i + j]);
+    }
+    Serial.println();
+  }
+  Serial.println("============================");
+  free(summary);
+#else
+  Serial.println("[COREDUMP] ringkasan tidak aktif di build ini");
+#endif
+}
+
 // ===== PROGRAM ENTRY POINTS =====
 void setup() {
   Serial.begin(115200);
@@ -588,6 +641,12 @@ void setup() {
 
 void loop() {
   feedLoopWDT();
+
+  static bool coreDumpPrinted = false;
+  if (!coreDumpPrinted && millis() >= 6000) {
+    coreDumpPrinted = true;
+    printCoreDumpSummary();
+  }
 
   // Statistik memori untuk mendeteksi kebocoran/fragmentasi (tiap 60 dtk).
   static unsigned long lastMemLog = 0;
