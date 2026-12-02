@@ -39,11 +39,17 @@ private:
     // ---- header ----
     lv_obj_t* _headerBar = nullptr;
     lv_obj_t* _timeLabel = nullptr;
-    lv_obj_t* _speedLabel = nullptr;
+    lv_obj_t* _weatherIconBox = nullptr;
+    lv_obj_t* _weatherTemp = nullptr;
+    lv_obj_t* _bleBars[4] = {nullptr, nullptr, nullptr, nullptr};
     lv_obj_t* _bleDot = nullptr;
     lv_obj_t* _headerDivider = nullptr;
     uint32_t _bleDotColor = 0;
     bool _bleDotInitialized = false;
+    int _lastWeatherCode = -999;
+    int _lastWeatherTemp = -999;
+    int _lastBleLevel = -1;
+    uint32_t _lastRssiMs = 0;
 
     // ---- manoeuvre card ----
     lv_obj_t* _heroCard = nullptr;
@@ -53,6 +59,7 @@ private:
     lv_obj_t* _directionLabel = nullptr;
     lv_obj_t* _etaDivider = nullptr;
     lv_obj_t* _etaLabel = nullptr;
+    lv_obj_t* _totalDistLabel = nullptr;
 
     // ---- HOME / idle ----
     lv_obj_t* _homeClock = nullptr;
@@ -353,11 +360,98 @@ private:
         lv_label_set_long_mode(_directionLabel, mode);
     }
 
+    static lv_obj_t* addWeatherPart(lv_obj_t* parent, lv_coord_t x, lv_coord_t y,
+                                    lv_coord_t w, lv_coord_t h, uint32_t color,
+                                    lv_coord_t radius) {
+        lv_obj_t* obj = lv_obj_create(parent);
+        lv_obj_set_pos(obj, x, y);
+        lv_obj_set_size(obj, w, h);
+        lv_obj_set_style_bg_color(obj, lv_color_hex(color), LV_PART_MAIN);
+        lv_obj_set_style_bg_opa(obj, 255, LV_PART_MAIN);
+        lv_obj_set_style_border_width(obj, 0, LV_PART_MAIN);
+        lv_obj_set_style_radius(obj, radius, LV_PART_MAIN);
+        lv_obj_set_style_pad_all(obj, 0, LV_PART_MAIN);
+        lv_obj_clear_flag(obj, LV_OBJ_FLAG_SCROLLABLE);
+        return obj;
+    }
+
+    static void addCloudParts(lv_obj_t* parent, uint32_t color) {
+        addWeatherPart(parent, 4, 9, 10, 10, color, LV_RADIUS_CIRCLE);
+        addWeatherPart(parent, 9, 6, 12, 12, color, LV_RADIUS_CIRCLE);
+        addWeatherPart(parent, 16, 10, 7, 7, color, LV_RADIUS_CIRCLE);
+        addWeatherPart(parent, 4, 14, 19, 5, color, 2);
+    }
+
+    static void setWeatherIcon(lv_obj_t* parent, int code) {
+        if (parent == nullptr) {
+            return;
+        }
+        lv_obj_clean(parent);
+
+        const uint32_t sunColor = 0xFFC107;
+        const uint32_t cloudColor = 0xB0BEC5;
+        const uint32_t rainColor = 0x42A5F5;
+
+        switch (code) {
+            case 1:
+                addWeatherPart(parent, 5, 5, 14, 14, sunColor, LV_RADIUS_CIRCLE);
+                addWeatherPart(parent, 11, 0, 2, 4, sunColor, 1);
+                addWeatherPart(parent, 11, 20, 2, 4, sunColor, 1);
+                addWeatherPart(parent, 0, 11, 4, 2, sunColor, 1);
+                addWeatherPart(parent, 20, 11, 4, 2, sunColor, 1);
+                break;
+            case 0:
+                addWeatherPart(parent, 2, 2, 10, 10, sunColor, LV_RADIUS_CIRCLE);
+                addWeatherPart(parent, 7, 10, 10, 10, cloudColor, LV_RADIUS_CIRCLE);
+                addWeatherPart(parent, 12, 8, 10, 10, cloudColor, LV_RADIUS_CIRCLE);
+                addWeatherPart(parent, 7, 15, 15, 4, cloudColor, 2);
+                break;
+            case 2:
+                addCloudParts(parent, cloudColor);
+                addWeatherPart(parent, 6, 20, 3, 3, 0xFFFFFF, LV_RADIUS_CIRCLE);
+                addWeatherPart(parent, 12, 20, 3, 3, 0xFFFFFF, LV_RADIUS_CIRCLE);
+                addWeatherPart(parent, 18, 20, 3, 3, 0xFFFFFF, LV_RADIUS_CIRCLE);
+                break;
+            case 3:
+                addCloudParts(parent, cloudColor);
+                addWeatherPart(parent, 6, 20, 2, 4, rainColor, 0);
+                addWeatherPart(parent, 11, 20, 2, 4, rainColor, 0);
+                addWeatherPart(parent, 16, 20, 2, 4, rainColor, 0);
+                break;
+            case 5:
+                addCloudParts(parent, 0x78909C);
+                addWeatherPart(parent, 11, 20, 3, 4, sunColor, 0);
+                break;
+            case 6:
+                addWeatherPart(parent, 2, 6, 20, 2, cloudColor, 1);
+                addWeatherPart(parent, 5, 12, 17, 2, cloudColor, 1);
+                addWeatherPart(parent, 2, 18, 20, 2, cloudColor, 1);
+                break;
+            case 7:
+                addWeatherPart(parent, 2, 6, 20, 2, 0xCFD8DC, 1);
+                addWeatherPart(parent, 2, 12, 20, 2, 0xCFD8DC, 1);
+                addWeatherPart(parent, 2, 18, 20, 2, 0xCFD8DC, 1);
+                break;
+            case 4:
+            default:
+                addCloudParts(parent, cloudColor);
+                break;
+        }
+    }
+
     void resetPointers() {
         _bgImage = nullptr;
         _headerBar = nullptr;
         _timeLabel = nullptr;
-        _speedLabel = nullptr;
+        _weatherIconBox = nullptr;
+        _weatherTemp = nullptr;
+        for (int i = 0; i < 4; i++) {
+            _bleBars[i] = nullptr;
+        }
+        _lastWeatherCode = -999;
+        _lastWeatherTemp = -999;
+        _lastBleLevel = -1;
+        _lastRssiMs = 0;
         _bleDot = nullptr;
         _headerDivider = nullptr;
         _heroCard = nullptr;
@@ -367,6 +461,7 @@ private:
         _directionLabel = nullptr;
         _etaDivider = nullptr;
         _etaLabel = nullptr;
+        _totalDistLabel = nullptr;
         _homeClock = nullptr;
         _homeHint = nullptr;
         _musicBox = nullptr;
@@ -396,14 +491,38 @@ private:
         lv_obj_set_pos(_timeLabel, 10, 1);
         lv_label_set_text(_timeLabel, "--:--");
 
-        // Kecepatan (kanan jam, hanya saat navigasi aktif)
-        _speedLabel = lv_label_create(_headerBar);
-        lv_obj_set_pos(_speedLabel, 88, 1);
-        lv_obj_set_size(_speedLabel, 120, 30);
-        lv_obj_set_style_text_font(_speedLabel, VietnameseFonts::getSemiboldSmallFont(), LV_PART_MAIN);
-        lv_obj_set_style_text_color(_speedLabel, lv_color_hex(NavColors::TextMutedHex), LV_PART_MAIN);
-        lv_label_set_long_mode(_speedLabel, LV_LABEL_LONG_CLIP);
-        lv_label_set_text(_speedLabel, "");
+        // Cuaca: ikon kecil + suhu (ditampilkan bila data cuaca tersedia)
+        _weatherIconBox = lv_obj_create(_headerBar);
+        lv_obj_set_pos(_weatherIconBox, 82, 5);
+        lv_obj_set_size(_weatherIconBox, 24, 24);
+        lv_obj_set_style_bg_opa(_weatherIconBox, 0, LV_PART_MAIN);
+        lv_obj_set_style_border_width(_weatherIconBox, 0, LV_PART_MAIN);
+        lv_obj_set_style_pad_all(_weatherIconBox, 0, LV_PART_MAIN);
+        lv_obj_clear_flag(_weatherIconBox, LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_add_flag(_weatherIconBox, LV_OBJ_FLAG_HIDDEN);
+
+        _weatherTemp = lv_label_create(_headerBar);
+        lv_obj_set_pos(_weatherTemp, 110, 0);
+        lv_obj_set_size(_weatherTemp, 52, 32);
+        lv_obj_set_style_text_font(_weatherTemp, VietnameseFonts::getSemiboldFont(), LV_PART_MAIN);
+        lv_obj_set_style_text_color(_weatherTemp, lv_color_hex(NavColors::TextMutedHex), LV_PART_MAIN);
+        lv_label_set_long_mode(_weatherTemp, LV_LABEL_LONG_CLIP);
+        lv_label_set_text(_weatherTemp, "");
+        lv_obj_add_flag(_weatherTemp, LV_OBJ_FLAG_HIDDEN);
+
+        // Kualitas sinyal BLE: 4 bar, diisi sesuai RSSI
+        const lv_coord_t barHeights[4] = {5, 8, 11, 14};
+        for (int i = 0; i < 4; i++) {
+            _bleBars[i] = lv_obj_create(_headerBar);
+            lv_obj_set_size(_bleBars[i], 4, barHeights[i]);
+            lv_obj_set_pos(_bleBars[i], 166 + i * 6, 31 - barHeights[i]);
+            lv_obj_set_style_bg_color(_bleBars[i], lv_color_hex(NavColors::BorderHex), LV_PART_MAIN);
+            lv_obj_set_style_bg_opa(_bleBars[i], 255, LV_PART_MAIN);
+            lv_obj_set_style_border_width(_bleBars[i], 0, LV_PART_MAIN);
+            lv_obj_set_style_radius(_bleBars[i], 1, LV_PART_MAIN);
+            lv_obj_set_style_pad_all(_bleBars[i], 0, LV_PART_MAIN);
+            lv_obj_clear_flag(_bleBars[i], LV_OBJ_FLAG_SCROLLABLE);
+        }
 
         // Dot status BLE (pengganti ETA di pojok kanan header)
         _bleDot = lv_obj_create(_headerBar);
@@ -476,8 +595,22 @@ private:
         lv_obj_set_style_border_width(_etaDivider, 0, LV_PART_MAIN);
         lv_obj_set_style_pad_all(_etaDivider, 0, LV_PART_MAIN);
 
-        _etaLabel = createMarqueeLabel(_heroCard, 12, 115, 200, 26,
-                                       VietnameseFonts::getNormalFont(), NavColors::TextMutedHex);
+        _etaLabel = lv_label_create(_heroCard);
+        lv_obj_set_pos(_etaLabel, 12, 115);
+        lv_obj_set_size(_etaLabel, 130, 26);
+        lv_obj_set_style_text_font(_etaLabel, VietnameseFonts::getNormalFont(), LV_PART_MAIN);
+        lv_obj_set_style_text_color(_etaLabel, lv_color_hex(NavColors::TextMutedHex), LV_PART_MAIN);
+        lv_label_set_long_mode(_etaLabel, LV_LABEL_LONG_DOT);
+        lv_label_set_text(_etaLabel, "");
+
+        _totalDistLabel = lv_label_create(_heroCard);
+        lv_obj_set_pos(_totalDistLabel, 144, 115);
+        lv_obj_set_size(_totalDistLabel, 68, 26);
+        lv_obj_set_style_text_font(_totalDistLabel, VietnameseFonts::getNormalFont(), LV_PART_MAIN);
+        lv_obj_set_style_text_color(_totalDistLabel, lv_color_hex(NavColors::TextMutedHex), LV_PART_MAIN);
+        lv_obj_set_style_text_align(_totalDistLabel, LV_TEXT_ALIGN_RIGHT, LV_PART_MAIN);
+        lv_label_set_long_mode(_totalDistLabel, LV_LABEL_LONG_CLIP);
+        lv_label_set_text(_totalDistLabel, "");
 
         if (_hasValidIcon) {
             drawNavIconDirectly();
@@ -532,6 +665,7 @@ private:
         setVisible(_directionLabel, navActive);
         setVisible(_etaDivider, navActive);
         setVisible(_etaLabel, navActive);
+        setVisible(_totalDistLabel, navActive);
 
         // HOME: jam besar + hint hanya saat TIDAK ada navigasi.
         setVisible(_homeClock, !navActive);
@@ -660,21 +794,52 @@ public:
         setLabel(_timeLabel, timeBuf);
         setLabel(_homeClock, timeBuf);
 
-        // ---- kecepatan di samping jam (hanya saat navigasi) ----
-        char speedRaw[48];
-        char speedBuf[48];
-        speedRaw[0] = '\0';
-        speedBuf[0] = '\0';
-        if (isActive) {
-            const char* src = _navData.speed.c_str();
-            if (src[0] != '\0') {
-                strncpy(speedRaw, src, sizeof(speedRaw) - 1);
-                speedRaw[sizeof(speedRaw) - 1] = '\0';
+        // ---- cuaca (ikon + suhu) di header ----
+        if (ChronosManager::getInstance().hasWeather()) {
+            Weather weather = ChronosManager::getInstance().getWeather();
+            if (weather.icon != _lastWeatherCode) {
+                setWeatherIcon(_weatherIconBox, weather.icon);
+                _lastWeatherCode = weather.icon;
+            }
+            if (weather.temp != _lastWeatherTemp) {
+                char tempBuf[12];
+                snprintf(tempBuf, sizeof(tempBuf), "%dC", weather.temp);
+                setLabel(_weatherTemp, tempBuf);
+                _lastWeatherTemp = weather.temp;
+            }
+            setVisible(_weatherIconBox, true);
+            setVisible(_weatherTemp, true);
+        } else {
+            setVisible(_weatherIconBox, false);
+            setVisible(_weatherTemp, false);
+        }
+
+        // ---- kualitas sinyal BLE (per 1 detik) ----
+        const uint32_t nowMs = millis();
+        if (nowMs - _lastRssiMs >= 1000) {
+            _lastRssiMs = nowMs;
+            const int rssi = ChronosManager::getInstance().getBleRssi();
+            int level = 0;
+            if (rssi != 0) {
+                if (rssi >= -60) {
+                    level = 4;
+                } else if (rssi >= -70) {
+                    level = 3;
+                } else if (rssi >= -80) {
+                    level = 2;
+                } else if (rssi >= -90) {
+                    level = 1;
+                }
+            }
+            if (level != _lastBleLevel) {
+                _lastBleLevel = level;
+                for (int i = 0; i < 4; i++) {
+                    const uint32_t color = (i < level) ? NavColors::BleConnectedHex
+                                                       : NavColors::BorderHex;
+                    lv_obj_set_style_bg_color(_bleBars[i], lv_color_hex(color), LV_PART_MAIN);
+                }
             }
         }
-        sanitizeText(speedRaw, speedBuf, sizeof(speedBuf));
-        setLabel(_speedLabel, speedBuf);
-        setVisible(_speedLabel, isActive && speedBuf[0] != '\0');
 
         // ---- dot BLE (hanya ubah bila status berubah) ----
         if (_bleDot != nullptr) {
@@ -747,46 +912,42 @@ public:
             setLabel(_distanceLabel, "");
         }
 
-        // ---- ETA + sisa jarak total (di dalam kartu, di-sanitasi) ----
-        char etaCore[96];
+        // ---- ETA (kiri) + sisa jarak total (kanan), tanpa scroll ----
         char etaRaw[160];
         char etaBuf[160];
-        etaCore[0] = '\0';
+        char distTotalRaw[64];
+        char distTotalBuf[64];
         etaRaw[0] = '\0';
+        distTotalRaw[0] = '\0';
         if (isActive) {
             String eta = _navData.eta;
             if (eta == "Navigation") {
                 eta = "";
             }
             if (eta.length() > 0) {
-                if (eta.startsWith("Tiba")) {
-                    strncpy(etaCore, eta.c_str(), sizeof(etaCore) - 1);
+                if (eta.startsWith("Tiba") || eta.indexOf("PWT") >= 0) {
+                    strncpy(etaRaw, eta.c_str(), sizeof(etaRaw) - 1);
                 } else {
-                    snprintf(etaCore, sizeof(etaCore), "Tiba %s", eta.c_str());
+                    snprintf(etaRaw, sizeof(etaRaw), "Tiba %s", eta.c_str());
                 }
             } else if (_navData.duration.length() > 0) {
-                snprintf(etaCore, sizeof(etaCore), "Tiba dalam %s", _navData.duration.c_str());
-            }
-            etaCore[sizeof(etaCore) - 1] = '\0';
-
-            if (_navData.distance.length() > 0) {
-                if (etaCore[0] != '\0') {
-                    snprintf(etaRaw, sizeof(etaRaw), "%s | Sisa %s",
-                             etaCore, _navData.distance.c_str());
-                } else {
-                    snprintf(etaRaw, sizeof(etaRaw), "Sisa %s",
-                             _navData.distance.c_str());
-                }
+                snprintf(etaRaw, sizeof(etaRaw), "Tiba dalam %s", _navData.duration.c_str());
             } else {
-                snprintf(etaRaw, sizeof(etaRaw), "%s", etaCore);
-            }
-            if (etaRaw[0] == '\0') {
                 strncpy(etaRaw, "--", sizeof(etaRaw) - 1);
             }
             etaRaw[sizeof(etaRaw) - 1] = '\0';
+
+            if (_navData.distance.length() > 0) {
+                strncpy(distTotalRaw, _navData.distance.c_str(), sizeof(distTotalRaw) - 1);
+                distTotalRaw[sizeof(distTotalRaw) - 1] = '\0';
+            }
+        } else {
+            strncpy(etaRaw, "--", sizeof(etaRaw) - 1);
         }
         sanitizeText(etaRaw, etaBuf, sizeof(etaBuf));
-        setMarqueeText(_etaLabel, etaBuf);
+        sanitizeText(distTotalRaw, distTotalBuf, sizeof(distTotalBuf));
+        setLabel(_etaLabel, etaBuf);
+        setLabel(_totalDistLabel, distTotalBuf);
 
         // ---- terapkan layout (hanya saat state berubah) ----
         const bool navActive = isActive;

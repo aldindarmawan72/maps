@@ -266,7 +266,9 @@ enum ChronosScreen
 	CS_410x494_200_RTF = 25, // 410x494, 2.0 inches, Rectangular, True, False
 	CS_410x494_200_RTT = 32, // 410x494, 2.0 inches, Rectangular, True, True
 	CS_466x466_143_CTF = 33, // 466x466, 1.43 inches, Round, True, False
-	CS_466x466_143_CTT = 34	 // 466x466, 1.43 inches, Round, True, True
+	CS_466x466_143_CTT = 34, // 466x466, 1.43 inches, Round, True, True
+
+	CF_ESP32_240x240 = 0x81 // Generic ESP32 240x240
 };
 
 class ChronosESP32Patched : public BLEServerCallbacks, public BLECharacteristicCallbacks, public ESP32Time
@@ -275,7 +277,7 @@ class ChronosESP32Patched : public BLEServerCallbacks, public BLECharacteristicC
 public:
 	// library
 	ChronosESP32Patched();
-	ChronosESP32Patched(String name, ChronosScreen screen = CS_240x240_128_CTF); // set the BLE name
+    ChronosESP32Patched(String name, ChronosScreen screen = CF_ESP32_240x240); // set the BLE name
 	void begin();														  // initializes BLE server
 	void stop(bool clearAll = true);									  // stop the BLE server
 	void loop();														  // handles routine functions
@@ -325,8 +327,9 @@ public:
 	void sendCommand(uint8_t *command, size_t length, bool force_chunked = false);
 	void musicControl(Control command);
 	void setVolume(uint8_t level);
-	bool capturePhoto();
-	void findPhone(bool state);
+    bool capturePhoto();
+    void findPhone(bool state);
+    void syncRequest();
 
 	// phone battery status
 	void setNotifyBattery(bool state);
@@ -437,7 +440,7 @@ private:
     // Số byte payload paket masuk yang sudah terkumpul (untuk reassembly MTU).
     int _incomingReceived = 0;
 
-    ChronosScreen _screenConf = CS_240x240_128_CTF;
+    ChronosScreen _screenConf = CF_ESP32_240x240;
 
     Navigation _navigation;
     uint8_t _navIconChunkMask = 0;

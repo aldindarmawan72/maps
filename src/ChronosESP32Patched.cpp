@@ -60,7 +60,7 @@ ChronosESP32Patched::ChronosESP32Patched() : ESP32Time(0) {
     _touch.y = 0;
     _sosContact = 0;
     _contactSize = 0;
-    _screenConf = CS_240x240_128_CTF;
+    _screenConf = CF_ESP32_240x240;
     _infoTimer.time = 0;
     _infoTimer.active = false;
     _findTimer.time = 0;
@@ -329,6 +329,7 @@ void ChronosESP32Patched::onWrite(NimBLECharacteristic *pCharacteristic, NimBLEC
 
 void ChronosESP32Patched::onSubscribe(NimBLECharacteristic *pCharacteristic, NimBLEConnInfo &connInfo, uint16_t subValue) {
     _subscribed = true;
+    syncRequest();
 }
 
 bool ChronosESP32Patched::isSubscribed() {
@@ -507,6 +508,61 @@ void ChronosESP32Patched::dataReceived() {
                     configurationReceivedCallback(ConfigType::CF_HR24, 0, (uint32_t)(_incomingData.data[6] == 0));
                 }
                 break;
+
+            // Data prakiraan cuaca harian (icon + suhu)
+            case 0x7E: {
+                _weatherTime = getTime("%H:%M");
+                _weatherSize = 0;
+                for (int k = 0; k < (len - 6) / 2; k++) {
+                    if (k >= WEATHER_SIZE) {
+                        break;
+                    }
+                    int icon = _incomingData.data[(k * 2) + 6] >> 4;
+                    int sign = (_incomingData.data[(k * 2) + 6] & 1) ? -1 : 1;
+                    int temp = ((int)_incomingData.data[(k * 2) + 7]) * sign;
+                    int dy = getDayofWeek() + k;
+                    _weather[k].day = dy % 7;
+                    _weather[k].icon = icon;
+                    _weather[k].temp = temp;
+                    _weatherSize++;
+                }
+                Serial.printf("[WEATHER] forecast n=%d\n", _weatherSize);
+                if (configurationReceivedCallback != nullptr) {
+                    configurationReceivedCallback(ConfigType::CF_WEATHER, 1, 0);
+                }
+                break;
+            }
+
+            // Suhu tertinggi/terendah harian
+            case 0x88: {
+                for (int k = 0; k < (len - 6) / 2; k++) {
+                    if (k >= WEATHER_SIZE) {
+                        break;
+                    }
+                    int signH = ((_incomingData.data[(k * 2) + 6] >> 7) & 1) ? -1 : 1;
+                    int tempH = ((int)_incomingData.data[(k * 2) + 6] & 0x7F) * signH;
+
+                    int signL = ((_incomingData.data[(k * 2) + 7] >> 7) & 1) ? -1 : 1;
+                    int tempL = ((int)_incomingData.data[(k * 2) + 7] & 0x7F) * signL;
+
+                    _weather[k].high = tempH;
+                    _weather[k].low = tempL;
+                }
+                Serial.println("[WEATHER] high/low");
+                if (configurationReceivedCallback != nullptr) {
+                    configurationReceivedCallback(ConfigType::CF_WEATHER, 2, 0);
+                }
+                break;
+            }
+
+            // UV index + tekanan udara
+            case 0x8A: {
+                _weather[0].uv = _incomingData.data[6];
+                _weather[0].pressure =
+                    (_incomingData.data[7] * 256) + _incomingData.data[8];
+                Serial.println("[WEATHER] uv/pressure");
+                break;
+            }
                 
             // Camera status
             case 0x79:
@@ -802,6 +858,7 @@ void ChronosESP32Patched::dataReceived() {
                         city += (char)_incomingData.data[c];
                     }
                     _weatherCity = city;
+                    Serial.printf("[WEATHER] city=%s\n", city.c_str());
                     
                     if (configurationReceivedCallback != nullptr) {
                         configurationReceivedCallback(ConfigType::CF_WEATHER, 0, 1);
@@ -823,6 +880,9 @@ void ChronosESP32Patched::dataReceived() {
                     }
                     break;
                 }
+                default:
+                    Serial.printf("[WEATHER] subcmd=0x%02X\n", _incomingData.data[5]);
+                    break;
             }
         }
     }
@@ -915,6 +975,22 @@ MusicInfo &ChronosESP32Patched::getMusicInfo() {
     return _musicInfo;
 }
 
+int ChronosESP32Patched::getWeatherCount() {
+    return _weatherSize;
+}
+
+String ChronosESP32Patched::getWeatherCity() {
+    return _weatherCity;
+}
+
+String ChronosESP32Patched::getWeatherTime() {
+    return _weatherTime;
+}
+
+Weather ChronosESP32Patched::getWeatherAt(int index) {
+    return _weather[index % WEATHER_SIZE];
+}
+
 bool ChronosESP32Patched::capturePhoto() {
     if (!_connected || !_subscribed) {
         return false;
@@ -923,6 +999,11 @@ bool ChronosESP32Patched::capturePhoto() {
     uint8_t command[] = {0x9B, 0x00};
     sendCommand(command, sizeof(command));
     return true;
+}
+
+void ChronosESP32Patched::syncRequest() {
+    uint8_t syncCmd[] = {0xAB, 0x00, 0x03, 0xFE, 0x23, 0x80};
+    sendCommand(syncCmd, sizeof(syncCmd));
 }
 
 void ChronosESP32Patched::findPhone(bool state) {

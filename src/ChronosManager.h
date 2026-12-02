@@ -9,6 +9,8 @@
 #include "ChronosESP32Adapter.h"
 #include "WhatsAppOverlay.h"
 
+extern "C" int ble_gap_conn_rssi(uint16_t conn_handle, int8_t *out_rssi);
+
 // Forward declarations
 class LGFX;
 class Navigation;
@@ -25,90 +27,6 @@ private:
     // Data navigasi saat ini
     AppNavigation _navData;
     volatile uint32_t _navIconVersion = 0;
-
-    unsigned long _speedSampleMs = 0;
-    float _speedLastDistanceM = -1.0f;
-    float _speedEstKmh = 0.0f;
-
-    static float parseDistanceMeters(const String& value) {
-        String text = value;
-        text.trim();
-        text.toLowerCase();
-        text.replace(",", ".");
-        if (text.length() == 0) {
-            return -1.0f;
-        }
-
-        float scale = 1.0f;
-        int cut = -1;
-        if (text.indexOf("km") >= 0) {
-            scale = 1000.0f;
-            cut = text.indexOf("km");
-        } else if (text.indexOf("mi") >= 0) {
-            scale = 1609.344f;
-            cut = text.indexOf("mi");
-        } else if (text.indexOf("ft") >= 0) {
-            scale = 0.3048f;
-            cut = text.indexOf("ft");
-        } else if (text.indexOf("m") >= 0) {
-            scale = 1.0f;
-            cut = text.indexOf("m");
-        }
-
-        if (cut >= 0) {
-            text = text.substring(0, cut);
-        }
-        text.trim();
-        float amount = text.toFloat();
-        if (amount <= 0.0f) {
-            return -1.0f;
-        }
-        return amount * scale;
-    }
-
-    void updateEstimatedSpeed(const String& distance, const String& appSpeed) {
-        if (appSpeed.length() > 0) {
-            _speedLastDistanceM = -1.0f;
-            _speedEstKmh = 0.0f;
-            return;
-        }
-
-        const float meters = parseDistanceMeters(distance);
-        if (meters < 0.0f) {
-            _speedLastDistanceM = -1.0f;
-            return;
-        }
-
-        const unsigned long now = millis();
-        if (_speedLastDistanceM < 0.0f || _speedSampleMs == 0) {
-            _speedLastDistanceM = meters;
-            _speedSampleMs = now;
-            return;
-        }
-
-        const unsigned long dtMs = now - _speedSampleMs;
-        if (dtMs < 300) {
-            return;
-        }
-
-        float delta = _speedLastDistanceM - meters;
-        if (delta < 0.0f) {
-            delta = 0.0f;
-        }
-        const float instKmh = (delta / (dtMs / 1000.0f)) * 3.6f;
-        const float alpha = (instKmh < _speedEstKmh) ? 0.5f : 0.3f;
-        _speedEstKmh += alpha * (instKmh - _speedEstKmh);
-        if (_speedEstKmh < 0.5f) {
-            _speedEstKmh = 0.0f;
-        }
-
-        char buf[16];
-        snprintf(buf, sizeof(buf), "%.0f km/j", _speedEstKmh);
-        _navData.speed = buf;
-
-        _speedLastDistanceM = meters;
-        _speedSampleMs = now;
-    }
 
     // Snapshot info lagu, hanya diperbarui di loop utama saat versi berubah
     MusicInfo _musicSnapshot;
@@ -151,11 +69,6 @@ private:
             // Menandai bahwa status navigation telah berubah
             instance._isNavigating = value1 == 1;
             instance._navData.active = value1 == 1;
-
-            if (!value1) {
-                instance._speedLastDistanceM = -1.0f;
-                instance._speedEstKmh = 0.0f;
-            }
             
             // Jika navigation sedang aktif, ambil data navigation
             if (value1) {
@@ -170,7 +83,6 @@ private:
                     instance._navData.directions = nav.directions;
                     instance._navData.title = nav.title;
                     instance._navData.speed = nav.speed;
-                    instance.updateEstimatedSpeed(nav.distance, nav.speed);
                     instance._navData.hasIcon = nav.hasIcon;
                     instance._navData.isNavigation = nav.isNavigation;
                     
@@ -429,6 +341,33 @@ public:
     uint32_t getNavIconVersion() {
         return _navIconVersion;
     }
+
+    bool hasWeather() {
+        return chronos != nullptr && chronos->getWeatherCount() > 0;
+    }
+
+    Weather getWeather() {
+        if (chronos == nullptr || chronos->getWeatherCount() == 0) {
+            return Weather();
+        }
+        return chronos->getWeatherAt(0);
+    }
+
+    int getBleRssi() {
+        if (chronos == nullptr || !chronos->isConnected()) {
+            return 0;
+        }
+        NimBLEServer* server = NimBLEDevice::getServer();
+        if (server == nullptr || server->getConnectedCount() == 0) {
+            return 0;
+        }
+        NimBLEConnInfo info = server->getPeerInfo(0);
+        int8_t rssi = 0;
+        if (ble_gap_conn_rssi(info.getConnHandle(), &rssi) == 0) {
+            return rssi;
+        }
+        return 0;
+    }
     
     // Info lagu yang sedang diputar dari HP (YouTube Music, Spotify, ...)
     MusicInfo getMusicInfo() {
@@ -473,8 +412,6 @@ public:
             Serial.println("BLE disconnected from Chronos app");
             _isNavigating = false;
             _navData.active = false;
-            _speedLastDistanceM = -1.0f;
-            _speedEstKmh = 0.0f;
             _musicSnapshot = MusicInfo();
         }
     }
