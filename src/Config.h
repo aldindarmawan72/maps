@@ -27,9 +27,9 @@ namespace ConfigWhatsApp {
   constexpr int ICON_ID_WHATSAPP = 20;
   // DEBUG: tampilkan overlay untuk SEMUA notifikasi (untuk verifikasi tampilan
   // dan melihat icon ID tiap app di Serial). Set false setelah dikonfigurasi.
-  constexpr bool SHOW_ALL = true;
+  constexpr bool SHOW_ALL = false;
   // DEBUG: tampilkan popup contoh saat boot untuk menguji jalur render.
-  constexpr bool SELF_TEST = true;
+  constexpr bool SELF_TEST = false;
 }
 
 #endif // CONFIG_H

@@ -33,7 +33,6 @@ private:
     volatile uint8_t _tail = 0;
     portMUX_TYPE _mux = portMUX_INITIALIZER_UNLOCKED;
 
-    lv_obj_t* _screen = nullptr;
     lv_obj_t* _card = nullptr;
     lv_obj_t* _badge = nullptr;
     lv_obj_t* _appLabel = nullptr;
@@ -41,9 +40,7 @@ private:
     lv_obj_t* _messageLabel = nullptr;
 
     bool _showing = false;
-    bool _screenLoaded = false;
     unsigned long _showStartTime = 0;
-    lv_obj_t* _prevScreen = nullptr; // layar aktif sebelum overlay ditampilkan
 
     // Antrean untuk menampilkan yang sudah di-dequeue di loop utama.
     Item _current;
@@ -55,21 +52,23 @@ private:
     }
 
     void buildUI() {
-        if (_screen != nullptr) {
+        if (_card != nullptr) {
             return;
         }
 
-        _screen = lv_obj_create(NULL);
-        if (_screen == nullptr) {
-            Serial.println("[WA] ERROR: gagal membuat screen overlay");
+        // Kartu dipasang di layer atas (lv_layer_top), bukan screen baru.
+        // Dengan begitu tidak ada pergantian screen dan tidak ada invalidasi
+        // seluruh layar yang bisa menimpa frame video LovyanGFX (glitch).
+        lv_obj_t* parent = lv_layer_top();
+        if (parent == nullptr) {
+            Serial.println("[WA] ERROR: lv_layer_top tidak tersedia");
             return;
         }
-        // Screen transparan: konten di belakang tetap terlihat (video/LVGL).
-        lv_obj_set_style_bg_opa(_screen, LV_OPA_TRANSP, LV_PART_MAIN);
-        lv_obj_clear_flag(_screen, LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_set_style_bg_opa(parent, LV_OPA_TRANSP, LV_PART_MAIN);
+        lv_obj_clear_flag(parent, LV_OBJ_FLAG_SCROLLABLE);
 
         // Kartu popup mengambang di bagian atas.
-        _card = lv_obj_create(_screen);
+        _card = lv_obj_create(parent);
         lv_obj_set_size(_card, 224, 96);
         lv_obj_set_pos(_card, 8, 12);
         lv_obj_set_style_bg_color(_card, lv_color_hex(NavColors::SurfaceRaisedHex), LV_PART_MAIN);
@@ -175,34 +174,14 @@ private:
             return;
         }
 
-        // Simpan layar aktif saat ini agar bisa dipulihkan setelah popup hilang.
-        lv_obj_t* active = lv_scr_act();
-        if (active != _screen) {
-            _prevScreen = active;
-        }
-
         lv_label_set_text(_titleLabel, _current.title);
         lv_label_set_text(_messageLabel, _current.message);
+        lv_obj_set_pos(_card, 8, 12);
         lv_obj_clear_flag(_card, LV_OBJ_FLAG_HIDDEN);
 
-        // Animasi slide-in dari atas.
-        lv_anim_t a;
-        lv_anim_init(&a);
-        lv_anim_set_var(&a, _card);
-        lv_anim_set_values(&a, -100, 12);
-        lv_anim_set_time(&a, 220);
-        lv_anim_set_exec_cb(&a, [](void* obj, int32_t v) {
-            lv_obj_set_y((lv_obj_t*)obj, (lv_coord_t)v);
-        });
-        lv_anim_start(&a);
-
-        if (!_screenLoaded && _screen != nullptr) {
-            _screenLoaded = true;
-        }
-        if (_screen != nullptr && lv_scr_act() != _screen) {
-            lv_scr_load(_screen);
-            _screenLoaded = true;
-        }
+        // Tanpa animasi slide: di mode video, layer transparan yang bergerak
+        // akan menimpa frame JPEG dengan background hitam (smear). Hanya area
+        // kartu yang di-flush, bukan seluruh layar.
         lv_refr_now(NULL);
     }
 
@@ -210,12 +189,6 @@ private:
         if (_card != nullptr) {
             lv_obj_add_flag(_card, LV_OBJ_FLAG_HIDDEN);
         }
-        // Pulihkan layar LVGL sebelumnya (mis. layar navigasi/HOME) bila masih ada.
-        if (_prevScreen != nullptr && lv_obj_is_valid(_prevScreen) &&
-            lv_scr_act() == _screen) {
-            lv_scr_load(_prevScreen);
-        }
-        _prevScreen = nullptr;
         _showing = false;
     }
 
@@ -281,7 +254,7 @@ public:
 
             if (have) {
                 _current = item;
-                if (_screen == nullptr) {
+                if (_card == nullptr) {
                     buildUI();
                 }
                 renderCurrent();
@@ -295,13 +268,9 @@ public:
         return _showing;
     }
 
-    // Muat ulang screen overlay sebagai layar aktif (mis. setelah konten lain
-    // mengganti screen LVGL) selama popup masih tampil.
-    void ensureOnTop() {
-        if (_showing && _screen != nullptr && lv_scr_act() != _screen) {
-            lv_scr_load(_screen);
-        }
-    }
+    // Kartu berada di lv_layer_top sehingga selalu di atas screen aktif.
+    // Dipertahankan agar pemanggil lama tetap kompatibel.
+    void ensureOnTop() {}
 };
 
 #endif // WHATSAPP_OVERLAY_H

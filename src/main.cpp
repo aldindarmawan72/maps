@@ -225,8 +225,11 @@ public:
     // Xử lý button input
     handleButtonInput();
     
-    // Chỉ cập nhật frame nếu đang ở chế độ PLAYING
-    if (_currentMode == PlayerMode::PLAYING) {
+    // Chỉ cập nhật frame jika PLAYING dan popup notifikasi tidak aktif.
+    // Video digambar langsung via LovyanGFX; menggambar frame saat LVGL
+    // mem-flush popup akan menyebabkan tearing/glitch.
+    if (_currentMode == PlayerMode::PLAYING &&
+        !WhatsAppOverlay::getInstance().isShowing()) {
       unsigned long currentTime = millis();
       
       if (currentTime - _lastFrameTime >= Config::FRAME_DELAY_MS) {
@@ -657,8 +660,10 @@ void loop() {
   // Cập nhật video player
   VideoPlayer::getInstance().update();
 
-  // Overlay notifikasi WhatsApp: update tiap loop, lalu pastikan tetap di atas
-  // konten yang baru saja digambar (video LovyanGFX / layar navigasi LVGL).
+  // Overlay notifikasi WhatsApp: update tiap loop. Kartu dirender di
+  // lv_layer_top sehingga selalu berada di atas konten, dan frame video
+  // di-pause selama popup tampil (lihat VideoPlayer::update) agar tidak
+  // terjadi tabrakan saat flush LVGL dengan gambar JPEG langsung.
   if (navigationInitialized) {
     // DEBUG self-test: tampilkan popup contoh sekali untuk uji jalur render.
     if (ConfigWhatsApp::SELF_TEST) {
@@ -675,22 +680,6 @@ void loop() {
       }
     }
 
-    WhatsAppOverlay& wa = WhatsAppOverlay::getInstance();
-    bool wasShowingBefore = wa.isShowing();
-    wa.update();
-    if (wa.isShowing()) {
-      wa.ensureOnTop();
-      // Video idle digambar langsung via LovyanGFX (bypass LVGL), sehingga
-      // overlay LVGL bisa tertimpa. Paksa redraw penuh + flush supaya popup
-      // tetap terlihat selama video berjalan.
-      bool videoMode = (VideoPlayer::getInstance().getMode() == PlayerMode::PLAYING);
-      if (videoMode) {
-        lv_obj_invalidate(lv_scr_act());
-        LVGL_Display::getInstance().update();
-      }
-    } else if (wasShowingBefore) {
-      // Baru saja selesai tampil: paksa render berikutnya menimpa sisa popup.
-      lv_obj_invalidate(lv_scr_act());
-    }
+    WhatsAppOverlay::getInstance().update();
   }
 }
