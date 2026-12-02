@@ -1,72 +1,72 @@
-## Hướng dẫn hiển thị tiếng Việt trên màn hình ST7789 với ESP32-C3
+## Panduan menampilkan bahasa Vietnam pada layar ST7789 dengan ESP32-C3
 
-### Giới thiệu
+### Pendahuluan
 
-Tài liệu này hướng dẫn cách hiển thị tiếng Việt đầy đủ dấu trên màn hình ST7789 sử dụng ESP32-C3 với thư viện LovyanGFX.
+Dokumen ini memandu cara menampilkan bahasa Vietnam dengan diakritik lengkap pada layar ST7789 menggunakan ESP32-C3 dengan pustaka LovyanGFX.
 
-### Các phương pháp hiển thị tiếng Việt
+### Metode menampilkan bahasa Vietnam
 
-1. **Sử dụng font tiếng Việt tùy chỉnh**
-   - Chuyển đổi font TTF tiếng Việt sang định dạng font bitmap
-   - Sử dụng công cụ chuyển đổi như U8g2 Font Converter, GLCD Font Creator hoặc Adafruit GFX Font Converter
+1. **Menggunakan font bahasa Vietnam khusus**
+   - Mengonversi font TTF bahasa Vietnam ke format font bitmap
+   - Menggunakan alat konversi seperti U8g2 Font Converter, GLCD Font Creator, atau Adafruit GFX Font Converter
 
-2. **Sử dụng ký tự thay thế ASCII**
-   - Phương pháp này sử dụng các ký tự ASCII để thay thế các ký tự tiếng Việt có dấu
-   - Ví dụ: "á" → "a'", "ê" → "e^", "đ" → "d-"
+2. **Menggunakan karakter pengganti ASCII**
+   - Metode ini menggunakan karakter ASCII untuk menggantikan karakter bahasa Vietnam yang berdiakritik
+   - Contoh: "á" → "a'", "ê" → "e^", "đ" → "d-"
 
-3. **Tích hợp với U8g2**
-   - Sử dụng thư viện U8g2 kết hợp với LovyanGFX
-   - U8g2 hỗ trợ nhiều font Unicode bao gồm cả tiếng Việt
+3. **Integrasi dengan U8g2**
+   - Menggunakan pustaka U8g2 bersama LovyanGFX
+   - U8g2 mendukung banyak font Unicode termasuk bahasa Vietnam
 
-4. **Sử dụng LVGL (Light and Versatile Graphics Library)**
-   - LVGL là thư viện đồ họa mạnh mẽ hỗ trợ đầy đủ Unicode
-   - Có thể tích hợp LVGL với LovyanGFX
+4. **Menggunakan LVGL (Light and Versatile Graphics Library)**
+   - LVGL adalah pustaka grafis yang canggih dan mendukung Unicode secara penuh
+   - LVGL dapat diintegrasikan dengan LovyanGFX
 
-### Cài đặt
+### Instalasi
 
-1. **Thêm thư viện LovyanGFX** 
+1. **Menambahkan pustaka LovyanGFX** 
    ```ini
    lib_deps = 
        lovyan03/LovyanGFX@1.2.7
    ```
 
-2. **Cài đặt U8g2 (tùy chọn)**
+2. **Memasang U8g2 (opsional)**
    ```ini
    lib_deps = 
        lovyan03/LovyanGFX@1.2.7
        olikraus/U8g2@^2.34.22
    ```
 
-3. **Cài đặt LVGL (tùy chọn)**
+3. **Memasang LVGL (opsional)**
    ```ini
    lib_deps = 
        lovyan03/LovyanGFX@1.2.7
        lvgl/lvgl@^8.3.9
    ```
 
-### Các file trong dự án
+### File dalam proyek
 
 1. **VietnameseFonts.h**
-   - Định nghĩa font và phương thức xử lý tiếng Việt
-   - Bảng chuyển đổi ký tự UTF-8 sang dạng dễ hiển thị
+   - Mendefinisikan font dan metode pemrosesan bahasa Vietnam
+   - Tabel konversi karakter UTF-8 ke bentuk yang mudah ditampilkan
 
 2. **GFXFontVietnamese.h**
-   - Lớp xử lý font tiếng Việt cho LovyanGFX
-   - Cung cấp các phương thức vẽ chuỗi UTF-8
+   - Kelas pemrosesan font bahasa Vietnam untuk LovyanGFX
+   - Menyediakan metode untuk menggambar string UTF-8
 
 3. **U8g2_LovyanGFX.h**
-   - Lớp kết nối U8g2 với LovyanGFX
-   - Cho phép sử dụng các font Unicode của U8g2
+   - Kelas penghubung U8g2 dengan LovyanGFX
+   - Memungkinkan penggunaan font Unicode dari U8g2
 
-### Sử dụng phương pháp ký tự thay thế ASCII
+### Menggunakan metode karakter pengganti ASCII
 
 ```cpp
-// Chuyển đổi chuỗi tiếng Việt sang định dạng hiển thị
+// Mengonversi string bahasa Vietnam ke format tampilan
 String displayText = convertToDisplayText("Tiếng Việt có dấu");
-lcd.print(displayText); // Kết quả: "Tie^'ng Vie^.t co' da^'u"
+lcd.print(displayText); // Hasil: "Tie^'ng Vie^.t co' da^'u"
 ```
 
-### Sử dụng font Unicode với U8g2
+### Menggunakan font Unicode dengan U8g2
 
 ```cpp
 #include "U8g2_LovyanGFX.h"
@@ -82,11 +82,11 @@ void setup() {
 }
 ```
 
-### Ví dụ
+### Contoh
 
-Xem file ví dụ `examples/VietnameseFontExample/VietnameseFontExample.ino` để biết cách sử dụng các phương pháp hiển thị tiếng Việt.
+Lihat file contoh `examples/VietnameseFontExample/VietnameseFontExample.ino` untuk mengetahui cara menggunakan metode menampilkan bahasa Vietnam.
 
-### Nguồn tham khảo
+### Sumber referensi
 
 - [LovyanGFX](https://github.com/lovyan03/LovyanGFX)
 - [U8g2](https://github.com/olikraus/U8g2)

@@ -6,7 +6,7 @@
 #include "fonts/local_fonts.h"
 #include "NavColors.h"     // Semantic colour tokens for the navigation UI
 
-// Lớp quản lý font tiếng Việt
+// Kelas pengelola font bahasa Vietnam
 class VietnameseFonts {
 private:
     static lv_font_t* _normalFont;
@@ -16,64 +16,64 @@ private:
     static lv_font_t* _numberBoldFont;
     
 public:
-    // Khởi tạo các font
+    // Inisialisasi font-font
     static void init() {
-        // Sử dụng các font đã được tạo với đầy đủ ký tự tiếng Việt
+        // Menggunakan font yang sudah dibuat dengan karakter Vietnam lengkap
         _normalFont = get_montserrat_24();
         _boldFont = get_montserrat_bold_32();
         _semiboldFont = get_montserrat_semibold_28();
         _semiboldSmallFont = get_montserrat_semibold_24();
         _numberBoldFont = get_montserrat_number_bold_48();
         
-        // In thông tin khởi tạo font
+        // Mencetak informasi inisialisasi font
         Serial.println("Vietnamese fonts initialized");
         Serial.println("Using UTF-8 encoding for text");
     }
     
-    // Lấy font thường
+    // Mengambil font biasa
     static lv_font_t* getNormalFont() {
         return _normalFont;
     }
     
-    // Lấy font đậm
+    // Mengambil font tebal
     static lv_font_t* getBoldFont() {
         return _boldFont;
     }
     
-    // Lấy font semi-bold
+    // Mengambil font semi-bold
     static lv_font_t* getSemiboldFont() {
         return _semiboldFont;
     }
     
-    // Lấy font semi-bold 24px (dùng cho nội dung chỉ đường)
+    // Mengambil font semi-bold 24px (digunakan untuk konten petunjuk arah)
     static lv_font_t* getSemiboldSmallFont() {
         return _semiboldSmallFont;
     }
     
-    // Lấy font số đậm
+    // Mengambil font angka tebal
     static lv_font_t* getNumberBoldFont() {
         return _numberBoldFont;
     }
     
-    // Tạo đối tượng text LVGL với font tiếng Việt
+    // Membuat objek teks LVGL dengan font bahasa Vietnam
     static lv_obj_t* createText(lv_obj_t* parent, const char* text, lv_font_t* font, lv_color_t color, lv_align_t align, lv_coord_t x, lv_coord_t y) {
         lv_obj_t* label = lv_label_create(parent);
         
-        // Thiết lập text mode để xử lý UTF-8
+        // Mengatur text mode untuk menangani UTF-8
         lv_label_set_text(label, text);
         
-        // Đảm bảo sử dụng font Montserrat với đầy đủ ký tự Việt
+        // Memastikan penggunaan font Montserrat dengan karakter Vietnam lengkap
         lv_obj_set_style_text_font(label, font, LV_PART_MAIN);
         lv_obj_set_style_text_color(label, color, LV_PART_MAIN);
         
-        // Đặt vị trí label
+        // Mengatur posisi label
         lv_obj_align(label, align, x, y);
         
         return label;
     }
 };
 
-// Định nghĩa các biến tĩnh
+// Mendefinisikan variabel statis
 lv_font_t* VietnameseFonts::_normalFont = nullptr;
 lv_font_t* VietnameseFonts::_boldFont = nullptr;
 lv_font_t* VietnameseFonts::_semiboldFont = nullptr;

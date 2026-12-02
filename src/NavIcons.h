@@ -3,10 +3,10 @@
 
 #include <Arduino.h>
 
-// Biểu tượng chỉ đường kích thước 32x32 pixels
-// Format: đen trắng, 1 = trắng, 0 = đen
+// Ikon petunjuk arah berukuran 32x32 piksel
+// Format: hitam putih, 1 = putih, 0 = hitam
 
-// Đi thẳng
+// Lurus terus
 const unsigned char NAV_BITMAP_STRAIGHT[] PROGMEM = {
   0x00, 0x00, 0x00, 0x00,
   0x00, 0x01, 0x80, 0x00,
@@ -42,7 +42,7 @@ const unsigned char NAV_BITMAP_STRAIGHT[] PROGMEM = {
   0x00, 0x00, 0x00, 0x00
 };
 
-// Rẽ phải
+// Belok kanan
 const unsigned char NAV_BITMAP_TURN_RIGHT[] PROGMEM = {
   0x00, 0x00, 0x00, 0x00,
   0x00, 0x00, 0x00, 0x00,
@@ -78,7 +78,7 @@ const unsigned char NAV_BITMAP_TURN_RIGHT[] PROGMEM = {
   0x00, 0x00, 0x00, 0x00
 };
 
-// Rẽ trái
+// Belok kiri
 const unsigned char NAV_BITMAP_TURN_LEFT[] PROGMEM = {
   0x00, 0x00, 0x00, 0x00,
   0x00, 0x00, 0x00, 0x00,
@@ -114,7 +114,7 @@ const unsigned char NAV_BITMAP_TURN_LEFT[] PROGMEM = {
   0x00, 0x00, 0x00, 0x00
 };
 
-// Đích đến
+// Tujuan
 const unsigned char NAV_BITMAP_GOAL[] PROGMEM = {
   0x00, 0x00, 0x00, 0x00,
   0x00, 0xFF, 0xF0, 0x00,
@@ -150,7 +150,7 @@ const unsigned char NAV_BITMAP_GOAL[] PROGMEM = {
   0x00, 0x00, 0x00, 0x00
 };
 
-// Vòng xuyến
+// Bundaran
 const unsigned char NAV_BITMAP_ROUNDABOUT[] PROGMEM = {
   0x00, 0x00, 0x00, 0x00,
   0x00, 0x7F, 0xE0, 0x00,
@@ -186,16 +186,16 @@ const unsigned char NAV_BITMAP_ROUNDABOUT[] PROGMEM = {
   0x00, 0x00, 0x00, 0x00
 };
 
-// Mảng lưu trữ các con trỏ bitmap
+// Array penyimpan pointer bitmap
 const unsigned char* const NAV_BITMAPS[] PROGMEM = {
     nullptr,                // 0: None
     NAV_BITMAP_STRAIGHT,    // 1: Straight
     NAV_BITMAP_TURN_RIGHT,  // 2: Turn right
     NAV_BITMAP_TURN_LEFT,   // 3: Turn left
-    NAV_BITMAP_TURN_RIGHT,  // 4: Slight right (dùng lại bitmap)
-    NAV_BITMAP_TURN_LEFT,   // 5: Slight left (dùng lại bitmap)
-    NAV_BITMAP_TURN_RIGHT,  // 6: U-turn right (dùng lại bitmap)
-    NAV_BITMAP_TURN_LEFT,   // 7: U-turn left (dùng lại bitmap)
+    NAV_BITMAP_TURN_RIGHT,  // 4: Slight right (menggunakan ulang bitmap)
+    NAV_BITMAP_TURN_LEFT,   // 5: Slight left (menggunakan ulang bitmap)
+    NAV_BITMAP_TURN_RIGHT,  // 6: U-turn right (menggunakan ulang bitmap)
+    NAV_BITMAP_TURN_LEFT,   // 7: U-turn left (menggunakan ulang bitmap)
     NAV_BITMAP_GOAL,        // 8: Goal
     NAV_BITMAP_ROUNDABOUT   // 9: Roundabout
 };

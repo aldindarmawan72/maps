@@ -3,7 +3,7 @@
 
   Copyright (c) 2023 Felix Biego
   
-  Được chỉnh sửa bởi bangdc90 để tránh xung đột với namespace Config trong dự án
+  Dimodifikasi oleh bangdc90 untuk menghindari konflik dengan namespace Config dalam proyek
 
   Permission is hereby granted, free of charge, to any person obtaining a copy
   of this software and associated documentation files (the "Software"), to deal
@@ -188,7 +188,7 @@ struct DateTime
 	uint32_t year;
 };
 
-// Đổi tên Config thành ConfigType để tránh xung đột
+// Mengganti nama Config menjadi ConfigType untuk menghindari konflik
 enum ConfigType
 {
 	CF_TIME = 0, // time -
@@ -446,7 +446,7 @@ private:
     // NimBLE task is writing).
     volatile uint32_t _musicVersion = 0;
     
-    // Biến theo dõi trạng thái cập nhật dữ liệu điều hướng
+    // Variabel untuk melacak status pembaruan data navigasi
     static bool _navigationDetailsUpdated;
 
     void (*connectionChangeCallback)(bool) = nullptr;
@@ -462,10 +462,10 @@ private:
     void sendESP();
 
     void splitTitle(const String &input, String &title, String &message, int icon);
-    // Phương thức hỗ trợ xử lý chuỗi UTF-8
+    // Metode bantuan untuk menangani string UTF-8
     String decodeUTF8(const uint8_t* data, int length);
     
-    // Đánh dấu rằng dữ liệu điều hướng đã được cập nhật
+    // Menandai bahwa data navigasi telah diperbarui
     void navigationUpdated();
 
     String appName(int id);

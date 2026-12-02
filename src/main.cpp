@@ -12,17 +12,17 @@
 
 // ===== CONFIG =====
 namespace Config {
-  // Hiển thị
-  constexpr uint8_t DISPLAY_ROTATION = 0;  // Điều chỉnh rotation cho ST7789 1.3"
+  // Tampilan
+  constexpr uint8_t DISPLAY_ROTATION = 0;  // Menyesuaikan rotation untuk ST7789 1.3"
   constexpr uint8_t FRAME_DELAY_MS = 100;
   constexpr unsigned long NAV_IDLE_TIMEOUT_MS = 10000;
   
-  // GPIO và cảm biến
+  // GPIO dan sensor
   constexpr uint8_t BUTTON_PIN = 1;
   constexpr uint8_t DEBOUNCE_TIME_MS = 15;
   constexpr uint16_t HOLDING_TIME_MS = 400;
   
-  // Thêm cấu hình cho việc tách biệt input processing
+  // Menambahkan konfigurasi untuk pemisahan input processing
   constexpr bool PRIORITIZE_INPUT = true;
   constexpr unsigned long INPUT_CHECK_INTERVAL = 5;
   
@@ -30,7 +30,7 @@ namespace Config {
   constexpr uint16_t LVGL_UPDATE_INTERVAL = 5; // ms
 }
 
-// ===== CÁC KIỂU DỮ LIỆU =====
+// ===== TIPE DATA =====
 typedef struct _VideoInfo {
   const uint8_t* const* frames;
   const uint16_t* frames_size;
@@ -38,7 +38,7 @@ typedef struct _VideoInfo {
   uint8_t audio_idx;
 } VideoInfo;
 
-// ===== KHAI BÁO VIDEOS =====
+// ===== DEKLARASI VIDEO =====
 #include "full1.h"
 
 // ===== BUTTON STATE MACHINE =====
@@ -69,8 +69,8 @@ private:
   unsigned long _lastDebounceTime = 0;
   unsigned long _lastUpdateTime = 0;
   
-  // Trạng thái nút vật lý
-  bool _physicalButtonState = false; // LOW (nhấn) = true, HIGH (nhả) = false
+  // Status tombol fisik
+  bool _physicalButtonState = false; // LOW (ditekan) = true, HIGH (dilepas) = false
   
 public:
   void init() {
@@ -78,16 +78,16 @@ public:
     _lastUpdateTime = millis();
   }
   
-  // Cập nhật nhanh - chỉ đọc trạng thái nút
+  // Pembaruan cepat - hanya membaca status tombol
   void quickUpdate() {
     unsigned long now = millis();
     if (now - _lastUpdateTime >= Config::INPUT_CHECK_INTERVAL) {
       _lastUpdateTime = now;
       
-      // Đọc trạng thái nút vật lý (đảo ngược vì INPUT_PULLUP)
+      // Membaca status tombol fisik (dibalik karena INPUT_PULLUP)
       bool newButtonState = (digitalRead(Config::BUTTON_PIN) == LOW);
       
-      // Nếu trạng thái thay đổi, cập nhật thời gian debounce
+      // Jika status berubah, perbarui waktu debounce
       if (newButtonState != _physicalButtonState) {
         _lastDebounceTime = now;
       }
@@ -95,9 +95,9 @@ public:
     }
   }
   
-  // Cập nhật đầy đủ - xử lý state machine
+  // Pembaruan penuh - memproses state machine
   void update() {
-    quickUpdate(); // Đảm bảo có dữ liệu mới nhất
+    quickUpdate(); // Memastikan data terbaru
     processButton();
   }
   
@@ -113,17 +113,17 @@ public:
   }
 
 private:
-  // Xử lý trạng thái nút dựa trên _physicalButtonState
+  // Memproses status tombol berdasarkan _physicalButtonState
   void processButton() {
     unsigned long now = millis();
     
-    // Chỉ xử lý sau khi vượt qua thời gian debounce
+    // Hanya memproses setelah melewati waktu debounce
     if (now - _lastDebounceTime <= Config::DEBOUNCE_TIME_MS) {
       return;
     }
     
-    // Xử lý trạng thái nút dựa trên _physicalButtonState
-    if (_physicalButtonState) {  // Nút đang được nhấn
+    // Memproses status tombol berdasarkan _physicalButtonState
+    if (_physicalButtonState) {  // Tombol sedang ditekan
       if (_buttonState == ButtonState::IDLE) {
         _buttonState = ButtonState::PRESSED;
         _buttonPressTime = now;
@@ -135,7 +135,7 @@ private:
         Serial.println("Button hold detected");
       }
     }
-    else {  // Nút đang được nhả
+    else {  // Tombol sedang dilepas
       if (_buttonState == ButtonState::PRESSED) {
         if (now - _buttonPressTime < Config::HOLDING_TIME_MS) {
           _buttonState = ButtonState::RELEASED_SHORT;
@@ -186,7 +186,7 @@ public:
       &full1
     };
     
-    // Bắt đầu với video đầu tiên
+    // Mulai dengan video pertama
     _currentIndex = 0;
     
     Serial.printf("Loaded %d video files\n", (int)_videos.size());
@@ -197,11 +197,11 @@ public:
   }
   
   void init() {
-    // Khởi tạo với màn hình đen, sau đó tự động bắt đầu phát video
+    // Menginisialisasi dengan layar hitam, lalu otomatis mulai memutar video
     LGFX_Device* tft = LVGL_Display::getInstance().getTft();
     tft->fillScreen(TFT_BLACK);
     
-    // Tự động bắt đầu phát video ngay khi khởi động
+    // Otomatis mulai memutar video saat booting
     _currentMode = PlayerMode::PLAYING;
     _currentIndex = 0;
     _currentFrame = 0;
@@ -212,21 +212,21 @@ public:
   }
   
   void update() {
-    // Đảm bảo luôn cập nhật nhanh đầu vào trước khi làm bất cứ việc gì khác
+    // Memastikan selalu memperbarui input dengan cepat sebelum melakukan hal lain
     InputManager::getInstance().quickUpdate();
     
-    // Kiểm tra trạng thái điều hướng
+    // Memeriksa status navigasi
     checkNavigationMode();
     
-    // Nếu đang ở chế độ điều hướng toàn màn hình, ưu tiên hiển thị điều hướng
+    // Jika sedang dalam mode navigasi layar penuh, prioritaskan menampilkan navigasi
     if (_currentMode == PlayerMode::NAVIGATING) {
       return;
     }
     
-    // Xử lý button input
+    // Memproses input tombol
     handleButtonInput();
     
-    // Chỉ cập nhật frame jika PLAYING dan popup notifikasi tidak aktif.
+    // Hanya perbarui frame jika PLAYING dan popup notifikasi tidak aktif.
     // Video digambar langsung via LovyanGFX; menggambar frame saat LVGL
     // mem-flush popup akan menyebabkan tearing/glitch.
     if (_currentMode == PlayerMode::PLAYING &&
@@ -236,7 +236,7 @@ public:
       if (currentTime - _lastFrameTime >= Config::FRAME_DELAY_MS) {
         _lastFrameTime = currentTime;
         
-        // Hiển thị frame hiện tại
+        // Menampilkan frame saat ini
         LGFX_Device* tft = LVGL_Display::getInstance().getTft();
         const uint8_t* jpg_data = (const uint8_t*)pgm_read_ptr(&getCurrentVideo()->frames[_currentFrame]);
         uint16_t jpg_size = pgm_read_word(&getCurrentVideo()->frames_size[_currentFrame]);
@@ -249,10 +249,10 @@ public:
                         jpg_data[0], jpg_data[1], jpg_data[2], jpg_data[3]);
         }
         
-        // Tăng chỉ số frame
+        // Menambah indeks frame
         _currentFrame++;
         if (_currentFrame >= getCurrentVideo()->num_frames) {
-          // Chuyển sang video tiếp theo, hết danh sách thì quay lại video đầu
+          // Beralih ke video berikutnya, jika daftar habis kembali ke video pertama
           _currentFrame = 0;
           _currentIndex = (_currentIndex + 1) % _videos.size();
           _cycleJustCompleted = true;
@@ -268,37 +268,37 @@ public:
           }
         }
         
-        // Cập nhật nhanh input sau khi vẽ frame
+        // Memperbarui input dengan cepat setelah menggambar frame
         InputManager::getInstance().quickUpdate();
       }
     }
   }
   
-  // Đặt chế độ phát hiện tại
+  // Mengatur mode pemutaran saat ini
   void setMode(PlayerMode mode) {
     if (_currentMode != mode) {
       Serial.printf("Changing player mode from %d to %d\n", (int)_currentMode, (int)mode);
       _currentMode = mode;
       
       if (mode == PlayerMode::STOPPED) {
-        clearScreen(); // Xóa màn hình về màu đen
+        clearScreen(); // Membersihkan layar menjadi hitam
       } else if (mode == PlayerMode::PLAYING || mode == PlayerMode::HOME) {
         LVGL_Display::getInstance().setBacklight(true);
       } else if (mode == PlayerMode::NAVIGATING) {
-        // Xóa màn hình về màu đen trước khi chuyển sang màn hình navigation
+        // Membersihkan layar menjadi hitam sebelum beralih ke layar navigation
         LGFX_Device* tft = LVGL_Display::getInstance().getTft();
         tft->fillScreen(TFT_BLACK);
         
-        // Đảm bảo backlight bật
+        // Memastikan backlight menyala
         LVGL_Display::getInstance().setBacklight(true);
         
-        // Đảm bảo LVGL được cập nhật
+        // Memastikan LVGL diperbarui
         LVGL_Display::getInstance().update();
       }
     }
   }
   
-  // Lấy chế độ phát hiện tại
+  // Mengambil mode pemutaran saat ini
   PlayerMode getMode() {
     return _currentMode;
   }
@@ -353,21 +353,21 @@ private:
     }
   }
 
-  // Kiểm tra trạng thái điều hướng + musik, kelola transisi state.
+  // Memeriksa status navigasi + musik, mengelola transisi state.
   void checkNavigationMode() {
     static unsigned long lastCheckTime = 0;
 
-    // Chỉ kiểm tra mỗi 500ms
+    // Hanya memeriksa setiap 500ms
     unsigned long currentTime = millis();
     if (currentTime - lastCheckTime < 500) {
       return;
     }
     lastCheckTime = currentTime;
 
-    // Kiểm tra một cách an toàn - sử dụng biến tĩnh từ loop()
+    // Memeriksa dengan aman - menggunakan variabel statis dari loop()
     extern bool navigationInitialized;
     if (!navigationInitialized) {
-      return; // Nếu chưa khởi tạo, không làm gì cả
+      return; // Jika belum diinisialisasi, lakukan apa pun
     }
 
     auto& navManager = NavigationManagerLVGL::getInstance();
@@ -377,7 +377,7 @@ private:
     bool isNavigationActive = chronosManager.isNavigating();
     bool musicActive = chronosManager.hasActiveMusic();
 
-    // In debug mỗi 10 giây để xác nhận trạng thái
+    // Mencetak debug setiap 10 detik untuk memastikan status
     static unsigned long lastDebugTime = 0;
     if (currentTime - lastDebugTime > 10000) {
       lastDebugTime = currentTime;
@@ -524,21 +524,21 @@ private:
     }
   }
   
-  // Xử lý button input
+  // Memproses input tombol
   void handleButtonInput() {
     auto& inputManager = InputManager::getInstance();
     ButtonState buttonState = inputManager.getButtonState();
     
-    // Không còn logic xử lý nút nhấn để chuyển đổi chế độ điều hướng
-    // Điều hướng hoạt động hoàn toàn dựa vào trạng thái kết nối Bluetooth
+    // Tidak ada lagi logika pemrosesan tombol untuk beralih mode navigasi
+    // Navigasi berjalan sepenuhnya berdasarkan status koneksi Bluetooth
   }
   
-  // Lấy video hiện tại
+  // Mengambil video saat ini
   VideoInfo* getCurrentVideo() const {
     return _videos[_currentIndex];
   }
   
-  // Xóa màn hình về màu đen và tắt đèn nền
+  // Membersihkan layar menjadi hitam dan mematikan lampu latar
   void clearScreen() {
     LGFX_Device* tft = LVGL_Display::getInstance().getTft();
     tft->fillScreen(TFT_BLACK);
@@ -552,7 +552,7 @@ public:
   }
 };
 
-// Biến toàn cục để theo dõi trạng thái khởi tạo Navigation
+// Variabel global untuk melacak status inisialisasi Navigation
 bool navigationInitialized = false;
 
 static void printCoreDumpSummary() {
@@ -621,19 +621,19 @@ void setup() {
   // Watchdog loop: hang apa pun akan reboot otomatis, bukan diam hitam.
   enableLoopWDT();
 
-  // Khởi tạo LVGL Display
+  // Menginisialisasi LVGL Display
   LVGL_Display::getInstance().init();
   
-  // Khởi tạo font tiếng Việt
+  // Menginisialisasi font Vietnam
   VietnameseFonts::init();
   
   Serial.println("Display and fonts initialized");
   
-  // Khởi tạo Input Manager
+  // Menginisialisasi Input Manager
   InputManager::getInstance().init();
   
   
-  // Khởi tạo video player
+  // Menginisialisasi video player
   VideoPlayer::getInstance().init();
   
   Serial.println("Initialization complete - system ready");
@@ -660,7 +660,7 @@ void loop() {
                   (unsigned)mon.free_size);
   }
 
-  // Khởi tạo Navigation Manager sau 2 giây và chỉ một lần
+  // Menginisialisasi Navigation Manager setelah 2 detik dan hanya sekali
   static unsigned long startTime = millis();
   
   if (!navigationInitialized && Config::NAVIGATION_ENABLED && (millis() - startTime >= 2000)) {
@@ -669,19 +669,19 @@ void loop() {
     WhatsAppOverlay::getInstance().init();
     Serial.println("Navigation Manager initialized after 2 seconds");
     
-    // Cập nhật ngay lập tức để tạo UI
+    // Memperbarui segera untuk membuat UI
     LVGL_Display::getInstance().update();
     NavigationManagerLVGL::getInstance().update();
     BLEStatusOverlay::getInstance().update();
     
-    // Đảm bảo màn hình được hiển thị
+    // Memastikan layar ditampilkan
     LGFX_Device* tft = LVGL_Display::getInstance().getTft();
     tft->display();
     
     navigationInitialized = true;
   }
   
-  // Cập nhật LVGL
+  // Memperbarui LVGL
   static unsigned long lastLvglUpdate = 0;
   unsigned long currentTime = millis();
   if (currentTime - lastLvglUpdate >= Config::LVGL_UPDATE_INTERVAL) {
@@ -689,34 +689,34 @@ void loop() {
     LVGL_Display::getInstance().update();
   }
   
-  // Cập nhật input
+  // Memperbarui input
   InputManager::getInstance().quickUpdate();
   InputManager::getInstance().update();
   
   if(navigationInitialized)
   {
-    // Cập nhật ChronosManager để xử lý kết nối BLE
+    // Memperbarui ChronosManager untuk menangani koneksi BLE
     ChronosManager::getInstance().update();
     
     PlayerMode currentMode = VideoPlayer::getInstance().getMode();
     
-    // Cập nhật NavigationManagerLVGL để xử lý trạng thái kết nối
+    // Memperbarui NavigationManagerLVGL untuk menangani status koneksi
     NavigationManagerLVGL::getInstance().update();
     
-    // Cập nhật thông báo trạng thái BLE
+    // Memperbarui notifikasi status BLE
     BLEStatusOverlay::getInstance().update();
     
-    // Nếu đang ở chế độ điều hướng, dành nhiều thời gian hơn cho LVGL
+    // Jika sedang dalam mode navigasi, beri lebih banyak waktu untuk LVGL
     if (currentMode == PlayerMode::NAVIGATING) {
-      // Đảm bảo LVGL được cập nhật nhiều lần
+      // Memastikan LVGL diperbarui beberapa kali
       for (int i = 0; i < 3; i++) {
         LVGL_Display::getInstance().update();
-        delay(5); // Dành thêm thời gian cho LVGL xử lý
+        delay(5); // Memberi lebih banyak waktu untuk LVGL memproses
       }
     }
   }
   
-  // Cập nhật video player
+  // Memperbarui video player
   VideoPlayer::getInstance().update();
 
   // Overlay notifikasi WhatsApp: update tiap loop. Kartu dirender di

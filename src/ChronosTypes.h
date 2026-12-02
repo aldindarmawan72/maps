@@ -13,15 +13,15 @@ struct AppNavigation {
     bool hasIcon = false;
     bool isNavigation = false;
     uint32_t iconCRC = 0;
-    String eta = "";         // Thời gian đến nơi
-    String title = "";       // Tên đường/địa điểm hiện tại
-    String duration = "";    // Thời gian còn lại của cuộc hành trình
-    String distance = "";    // Khoảng cách đến đích
-    String speed = "";       // Tốc độ hiện tại
-    String directions = "";  // Hướng dẫn rẽ tiếp theo
+    String eta = "";         // Waktu tiba
+    String title = "";       // Nama jalan/tempat saat ini
+    String duration = "";    // Sisa waktu perjalanan
+    String distance = "";    // Jarak ke tujuan
+    String speed = "";       // Kecepatan saat ini
+    String directions = "";  // Petunjuk belok berikutnya
     uint8_t icon[384];       // 96*4 bytes for icon data
     
-    // Constructor mặc định
+    // Constructor default
     AppNavigation() {
         active = false;
         hasIcon = false;

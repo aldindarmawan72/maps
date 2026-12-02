@@ -13,7 +13,7 @@
 class LGFX;
 class Navigation;
 
-// Lớp quản lý tương tác với Chronos app sử dụng thư viện ChronosESP32
+// Kelas pengelola interaksi dengan aplikasi Chronos menggunakan library ChronosESP32
 class ChronosManager {
 private:
     ChronosESP32Adapter* chronos = nullptr;
@@ -22,10 +22,10 @@ private:
     bool _isNavigating = false;
     String _address;
     
-    // Dữ liệu điều hướng hiện tại
+    // Data navigasi saat ini
     AppNavigation _navData;
 
-    // Snapshot thông tin bài hát, chỉ cập nhật trong loop chính khi version đổi
+    // Snapshot info lagu, hanya diperbarui di loop utama saat versi berubah
     MusicInfo _musicSnapshot;
     uint32_t _musicVersion = 0;
     // Set by the BLE callback task; consumed (snapshot + clear) by update().
@@ -33,7 +33,7 @@ private:
     volatile uint8_t _musicState = 0;
     portMUX_TYPE _musicMux = portMUX_INITIALIZER_UNLOCKED;
     
-    // Callback khi nhận được biểu tượng điều hướng
+    // Callback saat menerima ikon navigasi
     static void iconCallbackHandler(uint8_t icon, String data) {
         ChronosManager& instance = getInstance();
         
@@ -42,18 +42,18 @@ private:
         instance.handleConfigChange(ConfigType::CF_NAV_ICON, icon, 0);
     }
     
-    // Callback khi trạng thái kết nối thay đổi
+    // Callback saat status koneksi berubah
     static void connectCallbackHandler(bool connected) {
         ChronosManager& instance = getInstance();
         instance._isConnected = connected;
         
         Serial.println(connected ? "BLE connected to Chronos app" : "BLE disconnected from Chronos app");
         
-        // Gọi hàm xử lý thay đổi kết nối
+        // Memanggil fungsi penangan perubahan koneksi
         instance.handleConnectionChange(connected);
     }
     
-    // Callback khi nhận được thông tin config - thiết kế giống hệt với ví dụ
+    // Callback saat menerima info config - desainnya identik dengan contoh
     static void configCallbackHandler(ConfigType config, uint32_t value1, uint32_t value2) {
         ChronosManager& instance = getInstance();
         
@@ -63,17 +63,17 @@ private:
             Serial.print("Navigation state: ");
             Serial.println(value1 ? "Active" : "Inactive");
             
-            // Đánh dấu trạng thái navigation đã thay đổi
+            // Menandai bahwa status navigation telah berubah
             instance._isNavigating = value1 == 1;
             instance._navData.active = value1 == 1;
             
-            // Nếu navigation đang active, lấy dữ liệu navigation
+            // Jika navigation sedang aktif, ambil data navigation
             if (value1) {
                 if (instance.chronos != nullptr) {
-                    // Lấy thông tin navigation từ đối tượng ChronosESP32
+                    // Mengambil info navigation dari objek ChronosESP32
                     Navigation nav = instance.chronos->getNavigation();
                     
-                    // Cập nhật dữ liệu navigation theo thứ tự mới
+                    // Memperbarui data navigation sesuai urutan baru
                     instance._navData.distance = nav.distance;
                     instance._navData.duration = nav.duration;
                     instance._navData.eta = nav.eta;
@@ -83,13 +83,13 @@ private:
                     instance._navData.hasIcon = nav.hasIcon;
                     instance._navData.isNavigation = nav.isNavigation;
                     
-                    // Sao chép dữ liệu icon nếu có
+                    // Menyalin data ikon jika ada
                     if (nav.hasIcon) {
                         memcpy(instance._navData.icon, nav.icon, ICON_DATA_SIZE);
                         instance._navData.iconCRC = nav.iconCRC;
                     }
                     
-                    // In thông tin debug theo thứ tự mới
+                    // Mencetak info debug sesuai urutan baru
                     Serial.println(nav.distance);
                     Serial.println(nav.duration);
                     Serial.println(nav.eta);
@@ -106,15 +106,15 @@ private:
             Serial.print("Icon CRC: ");
             Serial.printf("0x%08X\n", value2);
             
-            // Xử lý khi nhận được dữ liệu icon
+            // Menangani saat menerima data ikon
             if (instance.chronos != nullptr) {
                 Navigation nav = instance.chronos->getNavigation();
                 instance._navData.hasIcon = nav.hasIcon;
                 instance._navData.iconCRC = nav.iconCRC;
                 
-                // Sao chép dữ liệu icon từ Navigation sang AppNavigation
+                // Menyalin data ikon dari Navigation ke AppNavigation
                 if (nav.hasIcon) {
-                    // Sao chép toàn bộ dữ liệu icon
+                    // Menyalin seluruh data ikon
                     memcpy(instance._navData.icon, nav.icon, ICON_DATA_SIZE);
                 }
             }
@@ -142,9 +142,9 @@ private:
         }
     }
     
-    // Deteksi apakah notifikasi berasal dari WhatsApp.
-    // Prioritas: icon ID dari aplikasi Chronos. Bila app mengirim icon generik,
-    // fallback ke pencocokan kata kunci (nama app WhatsApp / pengirim WhatsApp)
+    // Mendeteksi apakah notifikasi berasal dari WhatsApp.
+    // Prioritas: icon ID dari aplikasi Chronos. Bila aplikasi mengirim ikon generik,
+    // fallback ke pencocokan kata kunci (nama aplikasi WhatsApp / pengirim WhatsApp)
     // pada field app/title/message.
     static bool isWhatsAppNotification(const Notification& n) {
         if (n.icon == ConfigWhatsApp::ICON_ID_WHATSAPP) {
@@ -160,7 +160,7 @@ private:
         return false;
     }
 
-    // Callback khi nhận được thông báo
+    // Callback saat menerima notifikasi
     // CATATAN: berjalan di task NimBLE. Jangan sentuh LVGL di sini; cukup push ke
     // antrean WhatsAppOverlay yang thread-safe.
     static void notificationCallbackHandler(Notification notification) {
@@ -183,7 +183,7 @@ private:
         }
     }
     
-    // Callback khi nhận được thông tin thời gian
+    // Callback saat menerima info waktu
     static void timeCallbackHandler(uint8_t hour, uint8_t minute, uint8_t second, uint8_t day, uint8_t month, uint16_t year) {
         ChronosManager& instance = getInstance();
         
@@ -194,7 +194,7 @@ private:
     }
 
 public:
-    // Lấy đối tượng Chronos gốc
+    // Mengambil objek Chronos asli
     ChronosESP32Patched& getChronos() {
         return chronos->getChronos();
     }
@@ -211,7 +211,7 @@ public:
         _navData.isNavigation = false;
         _navData.iconCRC = 0xFFFFFFFF;
         
-        // Tạo đối tượng adapter cho ChronosESP32
+        // Membuat objek adapter untuk ChronosESP32
         chronos = new ChronosESP32Adapter();
     }
     
@@ -227,9 +227,9 @@ public:
         
         Serial.println("Initializing Chronos Manager with ChronosESP32 library...");
         
-        // Đăng ký tất cả các callback trước khi khởi tạo, giống như trong ví dụ
+        // Mendaftarkan semua callback sebelum inisialisasi, seperti pada contoh
         if (chronos != nullptr) {
-            // Đăng ký các callbacks giống hệt với file ví dụ
+            // Mendaftarkan callback yang identik dengan file contoh
             chronos->setConnectionCallback(connectCallbackHandler);
             chronos->setNotificationCallback(notificationCallbackHandler);
             chronos->setConfigurationCallback(configCallbackHandler);
@@ -237,14 +237,14 @@ public:
             Serial.println("All callbacks registered successfully");
         }
         
-        // Khởi tạo BLE với tên thiết bị chính xác "Chronos"
+        // Menginisialisasi BLE dengan nama perangkat yang tepat "Chronos"
         if (chronos->begin(false)) {
             Serial.println("ChronosESP32 initialized successfully");
             
-            // Lưu địa chỉ BLE
+            // Menyimpan alamat BLE
             _address = NimBLEDevice::getAddress().toString().c_str();
             
-            // Thiết lập mức pin
+            // Mengatur level baterai
             chronos->setBattery(100, false);
             
             Serial.println("Chronos Manager initialized");
@@ -255,13 +255,13 @@ public:
     }
     
     void update() {
-        // Gọi loop() của ChronosESP32 để xử lý các tác vụ nội bộ, như trong ví dụ
+        // Memanggil loop() ChronosESP32 untuk menangani tugas internal, seperti pada contoh
         if (chronos != nullptr) {
             chronos->loop();
 
-            // Chỉ sao chép dữ liệu nhạc khi callback BLE đã báo có bản mới.
-            // Việc đọc String từ lib diễn ra trong loop chính (không phải task
-            // NimBLE). Lock ngắn để tránh chụp giữa lúc packet đang được parse.
+            // Hanya menyalin data musik saat callback BLE telah memberi tahu ada versi baru.
+            // Pembacaan String dari library terjadi di loop utama (bukan task
+            // NimBLE). Lock singkat untuk menghindari snapshot saat packet sedang di-parse.
             if (_musicDirty) {
                 portENTER_CRITICAL(&_musicMux);
                 _musicDirty = false;
@@ -278,25 +278,25 @@ public:
             }
         }
         
-        // Kiểm tra trạng thái kết nối BLE
+        // Memeriksa status koneksi BLE
         bool currentConnected = isConnected();
         static bool lastConnected = false;
         
-        // Xử lý thay đổi trạng thái kết nối
+        // Menangani perubahan status koneksi
         if (currentConnected != lastConnected) {
             if (currentConnected) {
-                // Mới kết nối
+                // Baru terhubung
                 handleConnectionChange(true);
                 Serial.println("ChronosManager: BLE connected");
             } else {
-                // Mới ngắt kết nối
+                // Baru terputus
                 handleConnectionChange(false);
                 Serial.println("ChronosManager: BLE disconnected");
             }
             lastConnected = currentConnected;
         }
         
-        // In thông tin điều hướng hiện tại ra Serial mỗi 10 giây
+        // Mencetak info navigasi saat ini ke Serial setiap 10 detik
         static unsigned long lastNavLog = 0;
         if (_isNavigating && millis() - lastNavLog > 10000) {
             lastNavLog = millis();
@@ -332,7 +332,7 @@ public:
         return _navData;
     }
     
-    // Thông tin bài hát đang phát từ điện thoại (YouTube Music, Spotify, ...)
+    // Info lagu yang sedang diputar dari HP (YouTube Music, Spotify, ...)
     MusicInfo getMusicInfo() {
         if (chronos != nullptr && chronos->isConnected()) {
             return _musicSnapshot;
@@ -351,7 +351,7 @@ public:
         return music.state == 1 && music.title.length() > 0;
     }
     
-    // Gửi lệnh tùy chỉnh đến thiết bị Chronos
+    // Mengirim perintah kustom ke perangkat Chronos
     void sendCommand(uint8_t* command, size_t length) {
         if (chronos != nullptr) {
             Serial.println("Sending custom command to Chronos device");
@@ -360,14 +360,14 @@ public:
             }
             Serial.println();
             
-            // Sử dụng adapter để gửi lệnh
+            // Menggunakan adapter untuk mengirim perintah
             chronos->sendCommand(command, length);
         } else {
             Serial.println("Failed to send command: Chronos adapter not initialized");
         }
     }
     
-    // Xử lý khi trạng thái kết nối thay đổi
+    // Menangani saat status koneksi berubah
     void handleConnectionChange(bool connected) {
         if (connected) {
             Serial.println("BLE connected to Chronos app");
@@ -379,7 +379,7 @@ public:
         }
     }
     
-    // Chuyển đổi từ ConfigType sang AppConfigType để sử dụng trong nội bộ
+    // Mengonversi dari ConfigType ke AppConfigType untuk digunakan secara internal
     AppConfigType convertConfigType(ConfigType config) {
         switch(config) {
             case ConfigType::CF_TIME:
@@ -425,14 +425,14 @@ public:
             case ConfigType::CF_MUSIC:
                 return AppConfigType::CF_MUSIC;
             default:
-                // Trường hợp mặc định, trả về CF_TIME
+                // Kasus default, mengembalikan CF_TIME
                 return AppConfigType::CF_TIME;
         }
     }
     
-    // Xử lý khi nhận được cấu hình từ app
+    // Menangani saat menerima konfigurasi dari aplikasi
     void handleConfigChange(ConfigType config, uint32_t value1, uint32_t value2) {
-        // Chuyển đổi sang AppConfigType
+        // Mengonversi ke AppConfigType
         AppConfigType appConfig = convertConfigType(config);
         
         switch(appConfig) {
@@ -457,7 +457,7 @@ public:
         }
     }
     
-    // Khởi động lại quảng cáo BLE để khôi phục kết nối
+    // Memulai ulang iklan BLE untuk memulihkan koneksi
     void restartAdvertising() {
         if (chronos != nullptr) {
             Serial.println("Restarting BLE advertising");
@@ -465,18 +465,18 @@ public:
         }
     }
     
-    // Hàm debug hiển thị trạng thái hiện tại
+    // Fungsi debug untuk menampilkan status saat ini
     void debugCurrentState() {
         Serial.println("\n============ CHRONOS BLE STATUS ============");
         Serial.printf("Connected: %s\n", isConnected() ? "YES" : "NO");
         Serial.printf("Navigation Active: %s\n", _isNavigating ? "YES" : "NO");
         Serial.printf("BLE Address: %s\n", _address.c_str());
         
-        // Nếu kết nối, thử lấy dữ liệu navigation từ thư viện
+        // Jika terhubung, coba ambil data navigation dari library
         if (chronos != nullptr && chronos->isConnected()) {
             Navigation nav = chronos->getNavigation();
             
-            // Cập nhật dữ liệu từ thư viện theo thứ tự mới
+            // Memperbarui data dari library sesuai urutan baru
             _navData.active = nav.active;
             _navData.isNavigation = nav.isNavigation;
             _navData.hasIcon = nav.hasIcon;
@@ -489,7 +489,7 @@ public:
             _navData.speed = nav.speed;
             _isNavigating = nav.active;
             
-            // Sao chép dữ liệu icon nếu có
+            // Menyalin data ikon jika ada
             if (nav.hasIcon) {
                 memcpy(_navData.icon, nav.icon, ICON_DATA_SIZE);
                 Serial.println("Copied icon data from library cache");

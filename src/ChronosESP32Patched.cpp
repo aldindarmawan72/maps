@@ -3,7 +3,7 @@
 
   Copyright (c) 2023 Felix Biego
   
-  Được chỉnh sửa bởi bangdc90 để tránh xung đột với namespace Config trong dự án
+  Dimodifikasi oleh bangdc90 untuk menghindari konflik dengan namespace Config dalam proyek
 
   Permission is hereby granted, free of charge, to any person obtaining a copy
   of this software and associated documentation files (the "Software"), to deal
@@ -35,7 +35,7 @@
 #include "ChronosESP32Patched.h"
 #include "Config.h"
 
-// Triển khai cơ bản các phương thức cần thiết
+// Implementasi dasar metode-metode yang diperlukan
 
 BLECharacteristic *ChronosESP32Patched::pCharacteristicTX = nullptr;
 BLECharacteristic *ChronosESP32Patched::pCharacteristicRX = nullptr;
@@ -108,19 +108,19 @@ void ChronosESP32Patched::begin() {
         return;
     }
     
-    // Khởi tạo BLE device
-    // Chuyển đổi từ String sang std::string
+    // Menginisialisasi perangkat BLE
+    // Mengonversi dari String ke std::string
     NimBLEDevice::init(std::string(_watchName.c_str()));
     
-    // Tạo server
+    // Membuat server
     NimBLEServer *pServer = NimBLEDevice::createServer();
     BLEDevice::setMTU(517);
     pServer->setCallbacks(this);
     
-    // Tạo service
+    // Membuat service
     NimBLEService *pService = pServer->createService(SERVICE_UUID);
     
-    // Tạo characteristics
+    // Membuat characteristics
     pCharacteristicTX = pService->createCharacteristic(
                             CHARACTERISTIC_UUID_TX,
                             NIMBLE_PROPERTY::NOTIFY);
@@ -132,10 +132,10 @@ void ChronosESP32Patched::begin() {
     pCharacteristicTX->setCallbacks(this);
     pCharacteristicRX->setCallbacks(this);
     
-    // Bắt đầu service
+    // Memulai service
     pService->start();
     
-    // Khởi tạo advertising
+    // Menginisialisasi advertising
     NimBLEAdvertising *pAdvertising = pServer->getAdvertising();
     pAdvertising->addServiceUUID(SERVICE_UUID);
     pAdvertising->enableScanResponse(true);
@@ -254,13 +254,13 @@ void ChronosESP32Patched::onWrite(NimBLECharacteristic *pCharacteristic, NimBLEC
             }
 
             if ((pData[0] == 0xAB || pData[0] == 0xEA) && (pData[3] == 0xFE || pData[3] == 0xFF)) {
-                // BẮT ĐẦU gói mới: pData[1..2] = panjang payload (không gồm 3 byte header).
+                // AWAL paket baru: pData[1..2] = panjang payload (tidak termasuk 3 byte header).
                 // length = total byte frame = payload + 3 header.
                 _incomingData.length = pData[1] * 256 + pData[2] + 3;
 
-                // Sao chép toàn bộ chunk đầu vào buffer.
+                // Menyalin seluruh chunk input ke buffer.
                 if (len > (int)sizeof(_incomingData.data)) {
-                    len = sizeof(_incomingData.data); // chống tràn
+                    len = sizeof(_incomingData.data); // mencegah overflow
                 }
                 for (int i = 0; i < len; i++) {
                     _incomingData.data[i] = pData[i];
@@ -268,18 +268,18 @@ void ChronosESP32Patched::onWrite(NimBLECharacteristic *pCharacteristic, NimBLEC
                 _incomingReceived = len;
 
                 if (_incomingReceived >= _incomingData.length) {
-                    // Đủ ngay trong 1 frame.
+                    // Cukup dalam 1 frame.
                     dataReceived();
                 } else {
 #if MUSIC_DEBUG
                     Serial.printf("[PKT] start: declared=%d have=%d (split)\n",
                                   _incomingData.length, _incomingReceived);
 #endif
-                    // Paket musik (0x9D) dari app dikirim tanpa chunking dan
+                    // Paket musik (0x9D) dari aplikasi dikirim tanpa chunking dan
                     // dipotong diam-diam di MTU (20 byte) oleh Android; chunk
                     // lanjutan tak pernah datang. Parse bagian awal yang ada
                     // (state + warna ada di byte 6..12, judul/artis parsial)
-                    // supaya status putar tetap terbaca.
+                    // agar status pemutaran tetap terbaca.
                     if (_incomingReceived >= 7 &&
                         _incomingData.data[3] == 0xFE &&
                         _incomingData.data[4] == 0x9D) {
@@ -289,16 +289,16 @@ void ChronosESP32Patched::onWrite(NimBLECharacteristic *pCharacteristic, NimBLEC
                 }
             }
             else {
-                // CHUNK TIẾP THEO: nối trực tiếp vào sau các byte đã nhận.
-                // Bỏ byte đầu (pData[0] = index chunk) nếu mTU gửi kèm; nội dung
-                // nối byte tiếp theo cần ghép.
+                // CHUNK BERIKUTNYA: menyambung langsung setelah byte yang telah diterima.
+                // Membuang byte pertama (pData[0] = index chunk) jika MTU menyertakannya; konten
+                // menyambung byte berikutnya yang perlu digabungkan.
                 int payloadOffset = (len > 0 && _incomingReceived > 0) ? 1 : 0;
                 int copyable = len - payloadOffset;
                 if (copyable <= 0) {
                     return;
                 }
 
-                // Chống tràn buffer.
+                // Mencegah overflow buffer.
                 if (_incomingReceived + copyable > (int)sizeof(_incomingData.data)) {
                     copyable = (int)sizeof(_incomingData.data) - _incomingReceived;
                 }
@@ -349,10 +349,10 @@ void ChronosESP32Patched::sendCommand(uint8_t *command, size_t length, bool forc
 }
 
 void ChronosESP32Patched::dataReceived() {
-    // Đánh dấu đã xử lý xong để chunk sau bắt đầu gói mới sạch sẽ.
+    // Menandai sudah selesai diproses agar chunk berikutnya memulai paket baru dengan bersih.
     _incomingReceived = 0;
 
-    // Kiểm tra xem có dữ liệu không
+    // Memeriksa apakah ada data
     if (_incomingData.length < 1) {
         return;
     }
@@ -367,27 +367,27 @@ void ChronosESP32Patched::dataReceived() {
     Serial.println();
 #endif
     
-    // Gửi cho callback nếu người dùng muốn xử lý dữ liệu thô
+    // Mengirim ke callback jika pengguna ingin memproses data mentah
     if (rawDataReceivedCallback != nullptr) {
         rawDataReceivedCallback(_incomingData.data, _incomingData.length);
     }
     
-    // Gửi dữ liệu cho callback chung nếu được đăng ký
+    // Mengirim data ke callback umum jika terdaftar
     if (dataReceivedCallback != nullptr) {
         dataReceivedCallback(_incomingData.data, _incomingData.length);
     }
     
-    // Xử lý dữ liệu theo định dạng
+    // Memproses data sesuai format
     if (_incomingData.data[0] == 0xAB) {
         switch (_incomingData.data[4]) {
-            // Xử lý reset
+            // Menangani reset
             case 0x23:
                 if (configurationReceivedCallback != nullptr) {
                     configurationReceivedCallback(ConfigType::CF_RST, 0, 0);
                 }
                 break;
                 
-            // Xử lý yêu cầu đo sức khỏe
+            // Menangani permintaan pengukuran kesehatan
             case 0x31:
                 switch (_incomingData.data[5]) {
                     case 0x0A:
@@ -408,14 +408,14 @@ void ChronosESP32Patched::dataReceived() {
                 }
                 break;
                 
-            // Xử lý yêu cầu đo tất cả các chỉ số sức khỏe
+            // Menangani permintaan pengukuran semua indikator kesehatan
             case 0x32:
                 if (healthRequestCallback != nullptr) {
                     healthRequestCallback(HealthRequest::HR_MEASURE_ALL, _incomingData.data[6]);
                 }
                 break;
                 
-            // Xử lý yêu cầu dữ liệu bước chân
+            // Menangani permintaan data langkah kaki
             case 0x51:
                 if (_incomingData.data[5] == 0x80) {
                     if (healthRequestCallback != nullptr) {
@@ -424,7 +424,7 @@ void ChronosESP32Patched::dataReceived() {
                 }
                 break;
                 
-            // Xử lý yêu cầu dữ liệu giấc ngủ
+            // Menangani permintaan data tidur
             case 0x52:
                 if (_incomingData.data[5] == 0x80) {
                     if (healthRequestCallback != nullptr) {
@@ -433,14 +433,14 @@ void ChronosESP32Patched::dataReceived() {
                 }
                 break;
                 
-            // Xử lý tìm thiết bị
+            // Menangani pencarian perangkat
             case 0x71:
                 if (configurationReceivedCallback != nullptr) {
                     configurationReceivedCallback(ConfigType::CF_FIND, 0, 0);
                 }
                 break;
                 
-            // Xử lý thông báo
+            // Menangani notifikasi
             case 0x72: {
                 int icon = _incomingData.data[6];
                 int state = _incomingData.data[7];
@@ -451,14 +451,14 @@ void ChronosESP32Patched::dataReceived() {
                 }
                 
                 if (icon == 0x01) {
-                    // Lệnh rung chuông
+                    // Perintah dering bel
                     if (ringerAlertCallback != nullptr) {
                         ringerAlertCallback(message, true);
                     }
                     break;
                 }
                 if (icon == 0x02) {
-                    // Lệnh hủy rung chuông
+                    // Perintah membatalkan dering bel
                     if (ringerAlertCallback != nullptr) {
                         ringerAlertCallback(message, false);
                     }
@@ -467,7 +467,7 @@ void ChronosESP32Patched::dataReceived() {
                 if (state == 0x02) {
                     _notificationIndex++;
                     _notifications[_notificationIndex % NOTIF_SIZE].icon = icon;
-                    _notifications[_notificationIndex % NOTIF_SIZE].app = "App"; // Có thể dùng appName(icon) nếu triển khai
+                    _notifications[_notificationIndex % NOTIF_SIZE].app = "App"; // Bisa menggunakan appName(icon) jika diimplementasikan
                     _notifications[_notificationIndex % NOTIF_SIZE].time = "Now";
                     splitTitle(message, _notifications[_notificationIndex % NOTIF_SIZE].title, _notifications[_notificationIndex % NOTIF_SIZE].message, icon);
                     
@@ -478,7 +478,7 @@ void ChronosESP32Patched::dataReceived() {
                 break;
             }
             
-            // Cài đặt báo thức
+            // Pengaturan alarm
             case 0x73: {
                 uint8_t hour = _incomingData.data[8];
                 uint8_t minute = _incomingData.data[9];
@@ -500,7 +500,7 @@ void ChronosESP32Patched::dataReceived() {
                 break;
             }
             
-            // Cài đặt chế độ 24h
+            // Pengaturan mode 24 jam
             case 0x7C:
                 _hour24 = (_incomingData.data[6] == 0);
                 if (configurationReceivedCallback != nullptr) {
@@ -516,7 +516,7 @@ void ChronosESP32Patched::dataReceived() {
                 }
                 break;
                 
-            // Thông tin pin điện thoại
+            // Info baterai ponsel
             case 0x91:
                 if (_incomingData.data[3] == 0xFF || _incomingData.data[3] == 0xFE) {
                     _phoneCharging = _incomingData.data[6] == 1;
@@ -528,7 +528,7 @@ void ChronosESP32Patched::dataReceived() {
                 }
                 break;
                 
-            // Cập nhật thời gian
+            // Pembaruan waktu
             case 0x93:
                 if (_incomingData.length >= 14) {
                     this->setTime(_incomingData.data[13], _incomingData.data[12], _incomingData.data[11], 
@@ -541,12 +541,12 @@ void ChronosESP32Patched::dataReceived() {
                 }
                 break;
 
-            // Thông tin bài hát đang phát (music info)
+            // Info lagu yang sedang diputar (music info)
             case 0x9D:
                 if (_incomingData.data[3] == 0xFE) {
                     switch (_incomingData.data[5]) {
                         case 0x80: {
-                            // Trạng thái phát + tên app + package
+                            // Status pemutaran + nama app + package
                             _musicInfo.state = _incomingData.data[6];
                             _musicInfo.backgroundColor = ((uint32_t)_incomingData.data[7] << 16) |
                                                          ((uint32_t)_incomingData.data[8] << 8) |
@@ -581,7 +581,7 @@ void ChronosESP32Patched::dataReceived() {
                             break;
                         }
                         case 0x81: {
-                            // Tên bài hát
+                            // Judul lagu
                             _musicInfo.title = "";
                             int i = 7;
                             while (i < len && _incomingData.data[i] != 0) {
@@ -598,7 +598,7 @@ void ChronosESP32Patched::dataReceived() {
                             break;
                         }
                         case 0x82: {
-                            // Tên ca sĩ
+                            // Nama penyanyi
                             _musicInfo.artist = "";
                             int i = 7;
                             while (i < len && _incomingData.data[i] != 0) {
@@ -620,7 +620,7 @@ void ChronosESP32Patched::dataReceived() {
                 }
                 break;
                 
-            // Thông tin ứng dụng
+            // Info aplikasi
             case 0xCA:
                 if (_incomingData.data[3] == 0xFE) {
                     _appCode = (_incomingData.data[6] * 256) + _incomingData.data[7];
@@ -710,7 +710,7 @@ void ChronosESP32Patched::dataReceived() {
 
                         int i = 12;
                         
-                        // Title (thứ tự các trường theo đúng thư viện gốc)
+                        // Title (urutan field sesuai library asli)
                         _navigation.title = "";
                         while (i < _incomingData.length && _incomingData.data[i] != 0)
                         {
@@ -780,7 +780,7 @@ void ChronosESP32Patched::dataReceived() {
                 }
                 break;
                 
-            // Mặc định - xử lý các command khác nếu cần
+            // Default - menangani perintah lain jika perlu
             default:
                 break;
         }
@@ -824,7 +824,7 @@ void ChronosESP32Patched::dataReceived() {
     _incomingData.length = 0;
 }
 
-// Hàm hỗ trợ tách tiêu đề và nội dung thông báo
+// Fungsi bantuan untuk memisahkan judul dan isi notifikasi
 void ChronosESP32Patched::splitTitle(const String &input, String &title, String &message, int icon) {
     int pos = input.indexOf('\n');
     if (pos > 0) {
@@ -836,13 +836,13 @@ void ChronosESP32Patched::splitTitle(const String &input, String &title, String 
     }
 }
 
-// Phương thức hỗ trợ giải mã UTF-8 - Đơn giản hóa
+// Metode bantuan untuk mendekode UTF-8 - Disederhanakan
 String ChronosESP32Patched::decodeUTF8(const uint8_t* data, int length) {
     if (length <= 0 || data == nullptr) {
         return "";
     }
     
-    // ESP32 Arduino String đã hỗ trợ UTF-8, chỉ cần chuyển đổi từ uint8_t* sang char*
+    // String Arduino ESP32 sudah mendukung UTF-8, cukup konversi dari uint8_t* ke char*
     String result;
     result.reserve(length);
     
@@ -858,7 +858,7 @@ void ChronosESP32Patched::sendInfo() {
         return;
     }
     
-    // Thông tin cơ bản về ESP32 theo định dạng của Chronos app
+    // Info dasar tentang ESP32 sesuai format aplikasi Chronos
     uint8_t infoCmd[] = {0xAB, 0x00, 0x11, 0xFF, 0x92, 0xC0, 
                          CHRONOSESP_VERSION_MAJOR, 
                          (CHRONOSESP_VERSION_MINOR * 10 + CHRONOSESP_VERSION_PATCH),
@@ -876,24 +876,24 @@ void ChronosESP32Patched::loop() {
     
     unsigned long now = millis();
     
-    // Xử lý các timer và tác vụ định kỳ
+    // Menangani timer dan tugas berkala
     
-    // Gửi thông tin pin nếu đã thay đổi
+    // Mengirim info baterai jika telah berubah
     if (_batteryChanged && _connected && _subscribed) {
         sendBattery();
     }
     
-    // Gửi thông tin ESP định kỳ (mỗi 60 giây)
+    // Mengirim info ESP secara berkala (setiap 60 detik)
     static unsigned long lastInfoTime = 0;
     if (_connected && _subscribed && now - lastInfoTime > 60000) {
         lastInfoTime = now;
         sendInfo();
     }
     
-    // Xử lý timer tìm kiếm điện thoại
+    // Menangani timer pencarian ponsel
     if (_findTimer.active && now - _findTimer.time > _findTimer.duration) {
         _findTimer.active = false;
-        findPhone(false); // Tự động tắt tìm kiếm sau thời gian quy định
+        findPhone(false); // Otomatis mematikan pencarian setelah waktu yang ditentukan
     }
 }
 
@@ -923,16 +923,16 @@ void ChronosESP32Patched::findPhone(bool state) {
         return;
     }
     
-    // Sử dụng cấu trúc lệnh chính xác từ thư viện gốc
+    // Menggunakan struktur perintah yang tepat dari library asli
     uint8_t c = state ? 0x01 : 0x00;
     uint8_t findCmd[] = {0xAB, 0x00, 0x04, 0xFF, 0x7D, 0x80, c};
     sendCommand(findCmd, 7);
     
-    // Đặt timer nếu đang tìm kiếm
+    // Mengatur timer jika sedang mencari
     if (state) {
         _findTimer.time = millis();
         _findTimer.active = true;
-        _findTimer.duration = 30000; // 30 giây như trong thư viện gốc
+        _findTimer.duration = 30000; // 30 detik seperti pada library asli
     } else {
         _findTimer.active = false;
     }
@@ -944,7 +944,7 @@ void ChronosESP32Patched::printNavigationDetails() {
     Serial.printf("Is Navigation: %s\n", _navigation.isNavigation ? "true" : "false");
     Serial.printf("Has Icon: %s\n", _navigation.hasIcon ? "true" : "false");
     
-    // Hiển thị các trường dữ liệu theo thứ tự đúng (thư viện gốc)
+    // Menampilkan field data sesuai urutan yang benar (library asli)
     Serial.printf("Title: %s\n", _navigation.title.c_str());
     Serial.printf("Duration: %s\n", _navigation.duration.c_str());
     Serial.printf("Distance: %s\n", _navigation.distance.c_str());
@@ -960,7 +960,7 @@ void ChronosESP32Patched::setBattery(uint8_t level, bool charging) {
     _isCharging = charging;
     _batteryChanged = true;
     
-    // Nếu đã kết nối, gửi ngay thông tin pin
+    // Jika sudah terhubung, segera kirim info baterai
     if (_connected && _subscribed) {
         sendBattery();
     }
@@ -971,7 +971,7 @@ void ChronosESP32Patched::sendBattery() {
         return;
     }
     
-    // Sử dụng cấu trúc lệnh chính xác như trong thư viện ChronosESP32 gốc
+    // Menggunakan struktur perintah yang tepat seperti pada library ChronosESP32 asli
     uint8_t c = _isCharging ? 0x01 : 0x00;
     uint8_t batCmd[] = {0xAB, 0x00, 0x05, 0xFF, 0x91, 0x80, c, _batteryLevel};
     sendCommand(batCmd, 8);

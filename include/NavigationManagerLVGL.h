@@ -7,17 +7,17 @@
 #include "NavigationScreenLVGL.h"
 #include "BLEStatusOverlay.h"
 #include "ChronosTypes.h"
-#include "ChronosManager.h" // Thêm ChronosManager để quản lý kết nối BLE
+#include "ChronosManager.h" // Menambahkan ChronosManager untuk mengelola koneksi BLE
 #include "ESP32Time.h"
 
 // ===== NAVIGATION MODE =====
 enum class NavigationMode {
-  NAV_DISABLED,   // Tắt chỉ đường
-  BACKGROUND,     // Chạy nền (hiện thông báo nhỏ khi có rẽ)
-  FULLSCREEN      // Chế độ chỉ đường toàn màn hình
+  NAV_DISABLED,   // Matikan petunjuk arah
+  BACKGROUND,     // Berjalan di latar belakang (menampilkan notifikasi kecil saat ada belokan)
+  FULLSCREEN      // Mode petunjuk arah layar penuh
 };
 
-// ===== QUẢN LÝ CHỈ ĐƯỜNG =====
+// ===== PENGELOLAAN PETUNJUK ARAH =====
 class NavigationManagerLVGL {
 private:
   NavigationMode _navMode = NavigationMode::NAV_DISABLED;
@@ -25,21 +25,21 @@ private:
   bool _needRedraw = false;
   bool _alertActive = false;
   unsigned long _alertStartTime = 0;
-  static constexpr unsigned long ALERT_DURATION = 3000; // 3 giây
+  static constexpr unsigned long ALERT_DURATION = 3000; // 3 detik
   LVGL_Display* _display = nullptr;
   ESP32Time* _time = nullptr;
   lv_obj_t* _blankScreen = nullptr;
   bool _displaySuspended = false;
   bool _homeMode = false;
   
-  // Dữ liệu chỉ đường đã lưu để so sánh thay đổi
+  // Data petunjuk arah yang tersimpan untuk membandingkan perubahan
   AppNavigation _navData;
   
-  // Đối tượng NavigationScreenLVGL
+  // Objek NavigationScreenLVGL
   NavigationScreenLVGL* _navScreen = nullptr;
   
 public:
-  // Cho phép truy cập Chronos từ bên ngoài (để khởi động lại quảng cáo)
+  // Mengizinkan akses Chronos dari luar (untuk memulai ulang iklan)
   ChronosManager& getChronos() { return ChronosManager::getInstance(); }
 
 public:
@@ -56,7 +56,7 @@ public:
     _navData.isNavigation = false;
     _navData.iconCRC = 0xFFFFFFFF;
     
-    // Khởi tạo ESP32Time
+    // Inisialisasi ESP32Time
     _time = new ESP32Time();
   }
   
@@ -80,103 +80,103 @@ public:
   void init(LVGL_Display* display) {
     _display = display;
     
-    // Khởi tạo NavigationScreen LVGL
+    // Inisialisasi NavigationScreen LVGL
     _navScreen = new NavigationScreenLVGL();
     _navScreen->create();
     
-    // Khởi tạo Chronos Manager
+    // Inisialisasi Chronos Manager
     if (Config::NAVIGATION_ENABLED) {
       ChronosManager::getInstance().init(display->getTft());
       
       Serial.println("Navigation Manager initialized with LVGL");
       
-      // Bắt đầu ở chế độ nền
+      // Mulai dalam mode latar belakang
       _navMode = NavigationMode::BACKGROUND;
     }
   }
   
   void update() {
-    // Cập nhật LVGL display
+    // Memperbarui display LVGL
     if (_display) {
       _display->update();
     }
     
-    // Cập nhật Chronos Manager
+    // Memperbarui Chronos Manager
     ChronosManager::getInstance().update();
 
     if (_displaySuspended) {
       return;
     }
     
-    // Kiểm tra trạng thái kết nối BLE
+    // Memeriksa status koneksi BLE
     static bool lastConnectedState = false;
     bool currentConnectedState = ChronosManager::getInstance().isConnected();
     
-    // Nếu trạng thái kết nối thay đổi
+    // Jika status koneksi berubah
     if (lastConnectedState != currentConnectedState) {
       lastConnectedState = currentConnectedState;
       
-      // Nếu mới kết nối, tự động chuyển sang chế độ FULLSCREEN
+      // Jika baru terhubung, otomatis beralih ke mode FULLSCREEN
       if (currentConnectedState) {
         _navMode = NavigationMode::FULLSCREEN;
         _needRedraw = true;
         Serial.println("BLE connected - Switching to FULLSCREEN navigation mode");
       } 
-      // Nếu mới ngắt kết nối, tự động tắt chế độ điều hướng
+      // Jika baru terputus, otomatis mematikan mode navigasi
       else {
         _navMode = NavigationMode::NAV_DISABLED;
-        _needRedraw = false; // Không cần vẽ lại màn hình navigation
+        _needRedraw = false; // Tidak perlu menggambar ulang layar navigasi
         Serial.println("BLE disconnected - Navigation mode DISABLED");
         
-        // Khi ngắt kết nối, đảm bảo màn hình navigation không hiển thị
+        // Saat terputus, memastikan layar navigasi tidak ditampilkan
         if (_navScreen && _navScreen->isScreenReady()) {
-          // Không gọi display() ở đây để tránh hiển thị màn hình navigation
-          _navScreen->create(); // Tạo lại screen (sẽ ẩn các thành phần)
+          // Tidak memanggil display() di sini untuk menghindari menampilkan layar navigasi
+          _navScreen->create(); // Membuat ulang screen (akan menyembunyikan komponen)
           _navScreen->setHomeMode(_homeMode);
         }
         
-        // Ngay lập tức thoát khỏi hàm update để không cập nhật màn hình navigation nữa
+        // Segera keluar dari fungsi update agar tidak lagi memperbarui layar navigasi
         return;
       }
     }
     
-    // Nếu không kết nối hoặc đã tắt chế độ điều hướng, không xử lý tiếp
+    // Jika tidak terhubung atau mode navigasi telah dimatikan, tidak memproses lebih lanjut
     if (_navMode == NavigationMode::NAV_DISABLED || !ChronosManager::getInstance().isConnected()) {
       return;
     }
     
-    // Cập nhật thời gian
+    // Memperbarui waktu
     unsigned long currentTime = millis();
     
-    // Nếu đang ở chế độ FULLSCREEN, đảm bảo màn hình luôn được hiển thị
+    // Jika berada di mode FULLSCREEN, memastikan layar selalu ditampilkan
     static unsigned long lastRefreshTime = 0;
     if (_navMode == NavigationMode::FULLSCREEN && currentTime - lastRefreshTime >= 500) {
       lastRefreshTime = currentTime;
       
-      // Đảm bảo screen luôn được hiển thị mỗi 500ms kể cả không có dữ liệu mới
+      // Memastikan screen selalu ditampilkan setiap 500ms meskipun tidak ada data baru
       if (_navScreen && _navScreen->isScreenReady()) {
         _navScreen->display();
       }
     }
     
-    // Kiểm tra thông tin chỉ đường mới (chỉ mỗi 1 giây)
+    // Memeriksa informasi petunjuk arah baru (hanya setiap 1 detik)
     if (currentTime - _lastUpdateTime >= Config::NAV_UPDATE_INTERVAL) {
       _lastUpdateTime = currentTime;
       
-      // Lấy dữ liệu navigation hiện tại
+      // Mengambil data navigasi saat ini
       AppNavigation navData = ChronosManager::getInstance().getNavData();
       
-      // Kiểm tra nếu navigation chuyển từ active sang inactive
+      // Memeriksa jika navigasi berubah dari active ke inactive
       bool wasActive = _navData.active && _navData.isNavigation;
       bool isActive = navData.active && navData.isNavigation;
 
-      // Nếu chuyển từ active -> inactive, cần thiết lập lại UI
+      // Jika berubah dari active -> inactive, perlu mengatur ulang UI
       if (wasActive && !isActive) {
         Serial.println("Navigation changed from active to inactive, updating UI");
         _needRedraw = true;
-        // Cập nhật dữ liệu và vẽ lại màn hình
+        // Memperbarui data dan menggambar ulang layar
         if (_navMode == NavigationMode::FULLSCREEN && _navScreen && _navScreen->isScreenReady()) {
-          // Đảm bảo UI được cập nhật đúng
+          // Memastikan UI diperbarui dengan benar
           _navScreen->updateNavigation(navData);
          
           drawFullscreenNavigation(navData);
@@ -184,17 +184,17 @@ public:
       }
       
       if (ChronosManager::getInstance().isNavigating()) {
-        // Kiểm tra nếu có thay đổi từ dữ liệu trước đó
+        // Memeriksa jika ada perubahan dari data sebelumnya
         bool dataChanged = (_navData.active != navData.active) || 
                           (_navData.title != navData.title) ||
                           (_navData.directions != navData.directions) ||
                           (_navData.distance != navData.distance);
         
-        // Kiểm tra nếu cần hiển thị cảnh báo rẽ
+        // Memeriksa jika perlu menampilkan peringatan belokan
         float distance = 0;
         bool validDistance = false;
         
-        // Kiểm tra định dạng distance hợp lệ
+        // Memeriksa format distance yang valid
         if (navData.distance.length() > 0) {
           char firstChar = navData.distance.charAt(0);
           if (isDigit(firstChar) || firstChar == '.') {
@@ -211,18 +211,18 @@ public:
                       distance, navData.directions.c_str());
         }
         
-        // Cập nhật trạng thái cảnh báo
+        // Memperbarui status peringatan
         if (_alertActive && currentTime - _alertStartTime >= ALERT_DURATION) {
           _alertActive = false;
         }
         
-        // Chỉ cập nhật màn hình khi có thay đổi dữ liệu hoặc cần cảnh báo
+        // Hanya memperbarui layar saat ada perubahan data atau perlu peringatan
         if (dataChanged || _needRedraw) {
           if (_navMode == NavigationMode::FULLSCREEN) {
             drawFullscreenNavigation(navData);
           }
           
-          // Lưu dữ liệu mới nhất
+          // Menyimpan data terbaru
           _navData = navData;
           _needRedraw = false;
         }
@@ -230,7 +230,7 @@ public:
     }
   }
   
-  // Chuyển đổi giữa các chế độ chỉ đường
+  // Beralih antar mode petunjuk arah
   void toggleNavigationMode() {
     if (!ChronosManager::getInstance().isConnected()) {
       _navMode = NavigationMode::NAV_DISABLED;
@@ -315,37 +315,37 @@ public:
     return _homeMode;
   }
   
-  // Lấy dữ liệu điều hướng hiện tại
+  // Mengambil data navigasi saat ini
   AppNavigation getNavData() {
     return ChronosManager::getInstance().getNavData();
   }
   
-  // Cập nhật dữ liệu điều hướng
+  // Memperbarui data navigasi
   void updateNavData(const AppNavigation& navData) {
-    // Kiểm tra nếu navigation chuyển từ active sang inactive
+    // Memeriksa jika navigasi berubah dari active ke inactive
     bool wasActive = _navData.active && _navData.isNavigation;
     bool isActive = navData.active && navData.isNavigation;
     
-    // Nếu thay đổi trạng thái active hoặc dữ liệu đang active, cần vẽ lại
+    // Jika status active berubah atau data sedang active, perlu menggambar ulang
     if (wasActive != isActive || isActive) {
       _navData = navData;
       _needRedraw = true;
       
-      // Ghi log khi trạng thái navigation thay đổi
+      // Mencatat log saat status navigasi berubah
       if (wasActive && !isActive) {
         Serial.println("Navigation changed from active to inactive (updateNavData)");
       } else if (!wasActive && isActive) {
         Serial.println("Navigation changed from inactive to active (updateNavData)");
       }
       
-      // Vẽ lại màn hình ngay lập tức nếu đang ở chế độ FULLSCREEN
+      // Menggambar ulang layar segera jika berada di mode FULLSCREEN
       if (_navMode == NavigationMode::FULLSCREEN && _navScreen && _navScreen->isScreenReady()) {
         drawFullscreenNavigation(navData);
       }
     }
   }
   
-  // Hiển thị điều hướng toàn màn hình sử dụng NavigationScreenLVGL
+  // Menampilkan navigasi layar penuh menggunakan NavigationScreenLVGL
   void drawFullscreenNavigation(const AppNavigation& navData) {
     if (_displaySuspended) {
       return;
@@ -359,29 +359,29 @@ public:
     // Sinkronkan mode HOME/NAVIGATION sebelum render.
     _navScreen->setHomeMode(_homeMode);
     
-    // Cập nhật dữ liệu điều hướng cho NavigationScreen
+    // Memperbarui data navigasi untuk NavigationScreen
     _navScreen->updateNavigation(navData);
     
-    // Xác định trạng thái active của navigation
+    // Menentukan status active navigasi
     bool isActive = navData.active && navData.isNavigation;
     
-    // Xác minh screen đã được tạo
+    // Memverifikasi screen sudah dibuat
     if (_navScreen->isScreenReady()) {
-      // Chỉ hiển thị khi kết nối và không ở chế độ NAV_DISABLED
+      // Hanya menampilkan saat terhubung dan tidak dalam mode NAV_DISABLED
       if (ChronosManager::getInstance().isConnected() && _navMode != NavigationMode::NAV_DISABLED) {
         _navScreen->display();
         
         _navScreen->updateUIBasedOnNavigationState();
         
-        // Đảm bảo LVGL được cập nhật ngay lập tức
+        // Memastikan LVGL diperbarui segera
         LVGL_Display::getInstance().update();
       }
     } else {
       Serial.println("ERROR: Navigation screen not ready, recreating...");
-      // Thử tạo lại screen
+      // Mencoba membuat ulang screen
       _navScreen->create();
       if (_navScreen->isScreenReady()) {
-        // Chỉ hiển thị khi kết nối và không ở chế độ NAV_DISABLED
+        // Hanya menampilkan saat terhubung dan tidak dalam mode NAV_DISABLED
         if (ChronosManager::getInstance().isConnected() && _navMode != NavigationMode::NAV_DISABLED) {
           _navScreen->display();
           LVGL_Display::getInstance().update();
@@ -389,7 +389,7 @@ public:
       }
     }
     
-    // Lưu dữ liệu mới nhất
+    // Menyimpan data terbaru
     _navData = navData;
   }
   

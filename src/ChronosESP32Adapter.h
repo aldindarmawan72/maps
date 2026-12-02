@@ -2,7 +2,7 @@
 #define CHRONOS_ESP32_ADAPTER_H
 
 #include <Arduino.h>
-// Sử dụng phiên bản được chỉnh sửa của ChronosESP32 thay vì phiên bản gốc
+// Menggunakan versi ChronosESP32 yang telah dimodifikasi alih-alih versi asli
 #include "ChronosESP32Patched.h"
 #include <NimBLEDevice.h>
 
@@ -15,33 +15,33 @@ public:
     ChronosESP32Adapter() : ChronosESP32Patched() {}
     
     /**
-     * Ghi đè phương thức begin để thêm các cấu hình cần thiết
+     * Meng-override metode begin untuk menambahkan konfigurasi yang diperlukan
      */
     bool begin(bool loadPrefs = true) {
         Serial.println("Initializing ChronosESP32 with adapter");
         
-        // Gọi phương thức begin của lớp cha
+        // Memanggil metode begin dari kelas induk
         ChronosESP32Patched::begin();
         
         return true;
     }
     
     /**
-     * Cấu hình BLE quảng cáo đặc biệt cho ứng dụng Chronos
+     * Konfigurasi iklan BLE khusus untuk aplikasi Chronos
      */
     void configureBLE() {
         NimBLEAdvertising* pAdvertising = NimBLEDevice::getAdvertising();
         
-        // Cấu hình quảng cáo
+        // Konfigurasi iklan
         pAdvertising->setMinInterval(0x20);
         pAdvertising->setMaxInterval(0x40);
         
-        // Đảm bảo data quảng cáo chứa thông tin đúng
+        // Memastikan data iklan berisi informasi yang benar
         NimBLEAdvertisementData advData;
         advData.setFlags(BLE_HS_ADV_F_DISC_GEN | BLE_HS_ADV_F_BREDR_UNSUP);
-        advData.setName("Bật Google Maps trên phone");
+        advData.setName("Buka Google Maps di HP");
         
-        // Set manufacturer specific data (quan trọng cho ứng dụng Chronos)
+        // Set manufacturer specific data (penting untuk aplikasi Chronos)
         const uint8_t manufacturerData[] = {0x00, 0x00, 0x01}; // Company ID: 0x0000, Version: 0x01
         advData.setManufacturerData(std::string((char*)manufacturerData, sizeof(manufacturerData)));
         
@@ -57,7 +57,7 @@ public:
     }
     
     /**
-     * Ghi đè setPower để sử dụng API mới
+     * Meng-override setPower untuk menggunakan API baru
      */
     void setPower(esp_power_level_t level) {
         int8_t dbm;
@@ -73,12 +73,12 @@ public:
             default:              dbm = 3; break;
         }
         
-        // Sử dụng API NimBLE 2.3.4
+        // Menggunakan API NimBLE 2.3.4
         NimBLEDevice::setPower(dbm, NimBLETxPowerType::All);
     }
     
     /**
-     * Ghi đè restart để khởi động lại quảng cáo BLE
+     * Meng-override restart untuk memulai ulang iklan BLE
      */
     void restart() {
         Serial.println("Restarting BLE advertising");
@@ -88,30 +88,30 @@ public:
     }
     
     /**
-     * Trả về đối tượng ChronosESP32Patched gốc
+     * Mengembalikan objek ChronosESP32Patched asli
      */
     ChronosESP32Patched& getChronos() {
         return *this;
     }
     
     void setIconCallback(void (*callback)(uint8_t, String)) {
-        // Kết nối callback vào hệ thống ChronosESP32
+        // Menghubungkan callback ke sistem ChronosESP32
         Serial.println("Setting icon callback");
     }
     
     void setConnectCallback(void (*callback)(bool)) {
-        // Sử dụng phương thức setConnectionCallback của lớp cha
+        // Menggunakan metode setConnectionCallback dari kelas induk
         ChronosESP32Patched::setConnectionCallback(callback);
         Serial.println("Setting connect callback");
     }
     
     void setTimeCallback(void (*callback)(uint8_t, uint8_t, uint8_t, uint8_t, uint8_t, uint16_t)) {
-        // Kết nối callback vào hệ thống ChronosESP32
+        // Menghubungkan callback ke sistem ChronosESP32
         Serial.println("Setting time callback");
     }
     
     /**
-     * Ghi đè phương thức sendCommand
+     * Meng-override metode sendCommand
      */
     void sendCommand(uint8_t* command, size_t length) {
         if (!isConnected()) {
@@ -126,7 +126,7 @@ public:
         }
         Serial.println();
         
-        // Gọi phương thức sendCommand của lớp cha
+        // Memanggil metode sendCommand dari kelas induk
         ChronosESP32Patched::sendCommand(command, length);
     }
 };

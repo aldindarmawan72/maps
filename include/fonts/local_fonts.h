@@ -1,7 +1,7 @@
 #ifndef LOCAL_FONTS_H
 #define LOCAL_FONTS_H
 
-// Đảm bảo LVGL_CONF_INCLUDE_SIMPLE được định nghĩa trước khi include lvgl.h
+// Memastikan LVGL_CONF_INCLUDE_SIMPLE didefinisikan sebelum include lvgl.h
 #include "../../.pio/libdeps/esp32-c3-devkitm-1/lvgl/lvgl.h"
 
 #ifdef __cplusplus

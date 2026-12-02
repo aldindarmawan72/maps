@@ -2,38 +2,38 @@
 #define NAVIGATION_SCREEN_H
 
 #include <Arduino.h>
-#include "LGFX_Config.h"  // Cấu hình LGFX
-#include "ChronosESP32Patched.h" // Để lấy thông tin Navigation
-#include "NavColors.h" // Định nghĩa màu sắc cho Navigation UI
+#include "LGFX_Config.h"  // Konfigurasi LGFX
+#include "ChronosESP32Patched.h" // Untuk mengambil info Navigation
+#include "NavColors.h" // Definisi warna untuk Navigation UI
 
-// Kích thước dữ liệu biểu tượng chỉ đường từ Chronos app
-#define ICON_DATA_SIZE 288 // 48x48 pixels, 1 bit mỗi pixel = 48*48/8 = 288 bytes
+// Ukuran data ikon petunjuk arah dari aplikasi Chronos
+#define ICON_DATA_SIZE 288 // 48x48 piksel, 1 bit per piksel = 48*48/8 = 288 byte
 
-// Icon đồng hồ (16x16)
+// Ikon jam (16x16)
 const unsigned char CLOCK_ICON[] PROGMEM = {
     0x00, 0x00, 0x03, 0xC0, 0x0C, 0x30, 0x10, 0x08, 0x20, 0x04, 0x40, 0x02,
     0x40, 0x02, 0x40, 0x02, 0x42, 0x42, 0x42, 0x42, 0x40, 0x02, 0x40, 0x02,
     0x20, 0x04, 0x10, 0x08, 0x0C, 0x30, 0x03, 0xC0
 };
 
-// Icon điểm đến (16x16)
+// Ikon tujuan (16x16)
 const unsigned char PIN_ICON[] PROGMEM = {
     0x01, 0x80, 0x03, 0xC0, 0x07, 0xE0, 0x07, 0xE0, 0x0F, 0xF0, 0x0F, 0xF0,
     0x0F, 0xF0, 0x0F, 0xF0, 0x0F, 0xF0, 0x07, 0xE0, 0x07, 0xE0, 0x03, 0xC0,
     0x03, 0xC0, 0x01, 0x80, 0x01, 0x80, 0x00, 0x00
 };
 
-// Lớp hiển thị màn hình điều hướng cải tiến - thiết kế theo mẫu Apple Watch
+// Kelas untuk menampilkan layar navigasi yang ditingkatkan - desain mengikuti contoh Apple Watch
 class NavigationScreen {
 private:
     LGFX_Device &_lcd;
     Navigation _navData;
-    ChronosESP32Patched* _chronos; // Thay đổi từ ESP32Time* sang ChronosESP32Patched*
+    ChronosESP32Patched* _chronos; // Diubah dari ESP32Time* ke ChronosESP32Patched*
     uint8_t* _iconData; 
     bool _hasValidIcon;
     uint32_t _iconCRC;
     
-    // Màu sắc cho giao diện
+    // Warna untuk antarmuka
     static constexpr uint16_t COLOR_BLACK = 0x0000;
     static constexpr uint16_t COLOR_WHITE = 0xFFFF;
     static constexpr uint16_t COLOR_RED = 0xF800;
@@ -45,16 +45,16 @@ private:
     static constexpr uint16_t COLOR_GRAY = 0x8410;
     static constexpr uint16_t COLOR_DARKGRAY = 0x4208;
     
-    // Phương thức vẽ navigation icon (mũi tên chỉ hướng)
+    // Metode menggambar ikon navigasi (panah penunjuk arah)
     void drawNavigationIcon(int x, int y) {
         if (!_hasValidIcon || _iconData == nullptr) {
-            // Vẽ icon mặc định nếu không có icon
+            // Menggambar ikon default jika tidak ada ikon
             _lcd.fillRoundRect(x-24, y-24, 48, 48, 5, COLOR_GREEN);
             _lcd.fillTriangle(x, y-15, x+15, y+10, x-15, y+10, COLOR_BLACK);
             return;
         }
         
-        // Vẽ icon từ dữ liệu bitmap nhận được (48x48 pixels, monochrome)
+        // Menggambar ikon dari data bitmap yang diterima (48x48 piksel, monokrom)
         _lcd.startWrite();
         for (int row = 0; row < 48; row++) {
             for (int col = 0; col < 48; col++) {
@@ -72,7 +72,7 @@ private:
         _lcd.endWrite();
     }
     
-    // Phương thức vẽ icon 16x16
+    // Metode menggambar ikon 16x16
     void drawIcon(int x, int y, const unsigned char* icon, uint16_t color) {
         for (int row = 0; row < 16; row++) {
             for (int col = 0; col < 16; col++) {
@@ -92,43 +92,43 @@ public:
         : _lcd(lcd), _chronos(chronos), _hasValidIcon(false), _iconData(nullptr), _iconCRC(0) {
     }
     
-    // Cập nhật đối tượng Chronos
+    // Memperbarui objek Chronos
     void setChronos(ChronosESP32Patched* chronos) {
         _chronos = chronos;
     }
     
-    // Cập nhật dữ liệu điều hướng
+    // Memperbarui data navigasi
     void updateNavigation(const Navigation &navData) {
         _navData = navData;
         
-        // Cập nhật trạng thái icon
+        // Memperbarui status ikon
         _hasValidIcon = navData.hasIcon;
         
-        // Nếu icon đã thay đổi, cập nhật dữ liệu
+        // Jika ikon telah berubah, perbarui data
         if (_hasValidIcon && _iconCRC != navData.iconCRC) {
             _iconData = const_cast<uint8_t*>(navData.icon);
             _iconCRC = navData.iconCRC;
         }
     }
     
-    // Hiển thị màn hình điều hướng theo thiết kế Apple Watch
+    // Menampilkan layar navigasi sesuai desain Apple Watch
     void display() {
         _lcd.fillScreen(COLOR_BLACK);
         
-        // Header - Thanh trạng thái
+        // Header - Bilah status
         drawHeader();
         
-        // Body - Hướng dẫn chỉ đường
+        // Body - Petunjuk navigasi
         drawDirectionContent();
         
-        _lcd.display(); // Cập nhật màn hình
+        _lcd.display(); // Memperbarui layar
     }
     
-    // Vẽ phần header (thanh trạng thái)
+    // Menggambar bagian header (bilah status)
     void drawHeader() {
-        // 1. Hiển thị ETA ở góc trên bên trái
+        // 1. Menampilkan ETA di sudut kiri atas
         String etaTime = _navData.eta;
-        // Cải thiện xử lý ETA để loại bỏ chữ "kiến" và chỉ lấy thời gian
+        // Meningkatkan pemrosesan ETA untuk membuang kata "kiến" dan hanya mengambil waktunya
         if (etaTime.indexOf(":") > 0) {
             int colonPos = etaTime.indexOf(":");
             int lastSpacePos = -1;
@@ -148,11 +148,11 @@ public:
             }
         }
         
-        _lcd.setFont(nullptr); // Dùng font mặc định
+        _lcd.setFont(nullptr); // Menggunakan font default
         _lcd.setTextSize(1);
         _lcd.setTextColor(COLOR_WHITE);
         
-        // Định dạng "4:30 PM ETA"
+        // Format "4:30 PM ETA"
         String formattedETA = etaTime;
         if (etaTime.indexOf(":") > 0) {
             int hour = etaTime.substring(0, etaTime.indexOf(":")).toInt();
@@ -167,30 +167,30 @@ public:
         _lcd.setCursor(5, 15);
         _lcd.print(formattedETA);
         
-        // 2. Hiển thị thời gian hiện tại ở góc trên bên phải
+        // 2. Menampilkan waktu saat ini di sudut kanan atas
         String currentTime;
         if (_chronos != nullptr) {
             int hour = _chronos->getHour();
             int min = _chronos->getMinute();
-            // Định dạng thời gian hiện tại "4:04" (không có AM/PM)
+            // Format waktu saat ini "4:04" (tanpa AM/PM)
             currentTime = String(hour) + ":" + (min < 10 ? "0" : "") + String(min);
         } else {
-            currentTime = "00:00"; // Giá trị mặc định nếu không có Chronos
+            currentTime = "00:00"; // Nilai default jika tidak ada Chronos
         }
         
-        int timeWidth = currentTime.length() * 6; // Ước tính 6 pixel mỗi ký tự với textSize 1
+        int timeWidth = currentTime.length() * 6; // Perkiraan 6 piksel per karakter dengan textSize 1
         _lcd.setCursor(240 - timeWidth - 5, 15);
         _lcd.print(currentTime);
     }
     
-    // Vẽ phần nội dung hướng dẫn (body)
+    // Menggambar bagian konten petunjuk (body)
     void drawDirectionContent() {
-        _lcd.setFont(nullptr); // Dùng font mặc định cho UI giống Apple Watch
+        _lcd.setFont(nullptr); // Menggunakan font default agar UI mirip Apple Watch
         
-        // 1. Vẽ mũi tên chỉ hướng (sử dụng bitmap được gửi từ Chronos app)
+        // 1. Menggambar panah penunjuk arah (menggunakan bitmap yang dikirim dari aplikasi Chronos)
         if (_hasValidIcon && _iconData != nullptr) {
-            // Sử dụng icon từ Chronos app nếu có
-            // Vẽ icon ở vị trí tương tự như Apple Watch
+            // Menggunakan ikon dari aplikasi Chronos jika ada
+            // Menggambar ikon di posisi yang mirip dengan Apple Watch
             _lcd.startWrite();
             for (int row = 0; row < 48; row++) {
                 for (int col = 0; col < 48; col++) {
@@ -207,26 +207,26 @@ public:
             }
             _lcd.endWrite();
         } else {
-            // Vẽ mũi tên mặc định nếu không có icon từ app
+            // Menggambar panah default jika tidak ada ikon dari aplikasi
             _lcd.fillRoundRect(40, 65, 48, 48, 5, NavColors::AccentHex);
             _lcd.fillTriangle(64, 75, 75, 100, 53, 100, COLOR_BLACK);
         }
         
-        // 2. Hiển thị khoảng cách (50 m) bên phải mũi tên
+        // 2. Menampilkan jarak (50 m) di sebelah kanan panah
         String distanceText = _navData.distance;
         _lcd.setTextColor(COLOR_WHITE);
         _lcd.setTextSize(2);
         _lcd.setCursor(140, 95);
         _lcd.print(distanceText);
         
-        // 3. Hiển thị hướng dẫn chỉ đường
-        // "Turn left onto Bà Huyện Thanh Quan"
+        // 3. Menampilkan petunjuk navigasi
+        // "Turn left onto Jalan Sudirman"
         String directionText = _navData.directions;
         
         _lcd.setTextColor(COLOR_WHITE);
         _lcd.setTextSize(1);
         
-        // Chia thành các dòng nếu quá dài
+        // Membagi menjadi beberapa baris jika terlalu panjang
         if (directionText.length() > 28) {
             int spacePos = -1;
             for (int i = 20; i < min(28, (int)directionText.length()); i++) {
@@ -240,31 +240,31 @@ public:
                 String line1 = directionText.substring(0, spacePos);
                 String line2 = directionText.substring(spacePos + 1);
                 
-                // Vẽ dòng 1
+                // Menggambar baris 1
                 int textWidth1 = line1.length() * 6;
                 _lcd.setCursor(120 - textWidth1/2, 150);
                 _lcd.print(line1);
                 
-                // Vẽ dòng 2
+                // Menggambar baris 2
                 int textWidth2 = line2.length() * 6;
                 _lcd.setCursor(120 - textWidth2/2, 170);
                 _lcd.print(line2);
             } else {
-                // Nếu không tìm thấy khoảng trắng, cắt ngắn và thêm "..."
+                // Jika tidak ditemukan spasi, potong dan tambahkan "..."
                 String shortenedText = directionText.substring(0, 25) + "...";
                 int textWidth = shortenedText.length() * 6;
                 _lcd.setCursor(120 - textWidth/2, 160);
                 _lcd.print(shortenedText);
             }
         } else {
-            // Vẽ trên một dòng nếu đủ ngắn
+            // Menggambar dalam satu baris jika cukup pendek
             int textWidth = directionText.length() * 6;
             _lcd.setCursor(120 - textWidth/2, 160);
             _lcd.print(directionText);
         }
     }
     
-    // Vẽ icon tùy chỉnh
+    // Menggambar ikon kustom
     void drawCustomIcon(int x, int y, const unsigned char* icon, uint16_t color, int width, int height) {
         for (int row = 0; row < height; row++) {
             for (int col = 0; col < width; col++) {

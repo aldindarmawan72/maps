@@ -2,7 +2,7 @@
 #define LVGL_CONFIG_H
 
 #include <Arduino.h>
-#include "LGFX_Config.h"  // Cấu hình LovyanGFX
+#include "LGFX_Config.h"  // Konfigurasi LovyanGFX
 #include <lvgl.h>         // Include LVGL before other LVGL-dependent files
 #include "fonts/local_fonts.h"
 
@@ -16,7 +16,7 @@ private:
     static const uint32_t _screenWidth = 240;
     static const uint32_t _screenHeight = 240;
     
-    // Hàm callback cho LVGL để vẽ lên màn hình
+    // Fungsi callback untuk LVGL guna menggambar ke layar
     static void _lvgl_flush_cb(lv_disp_drv_t *disp, const lv_area_t *area, lv_color_t *color_p) {
         LVGL_Display *display = (LVGL_Display *)disp->user_data;
         
@@ -37,25 +37,25 @@ public:
     void init() {
         Serial.println("Initializing LVGL Display...");
         
-        // Khởi tạo LovyanGFX
+        // Inisialisasi LovyanGFX
         _tft.init();
-        _tft.setRotation(0); // Đứng
-        _tft.setBrightness(255); // Độ sáng tối đa
+        _tft.setRotation(0); // Tegak
+        _tft.setBrightness(255); // Kecerahan maksimum
         
-        // Cấu hình backlight cho ESP32-C3
-        // BLK di dây trực tiếp vào 3.3V (luôn bật), GPIO 7 được dùng cho DC
+        // Konfigurasi backlight untuk ESP32-C3
+        // BLK disambungkan langsung ke 3.3V (selalu menyala), GPIO 7 digunakan untuk DC
         
-        // Khởi tạo LVGL
+        // Inisialisasi LVGL
         lv_init();
         
-        // Đảm bảo animation được bật
+        // Memastikan animasi diaktifkan
         #if LV_USE_ANIMATION
         Serial.println("LVGL animations are enabled");
         #else
         Serial.println("WARNING: LVGL animations are disabled!");
         #endif
         
-        // Cấp phát bộ nhớ cho buffer
+        // Mengalokasikan memori untuk buffer
         _buf1 = (lv_color_t *)heap_caps_malloc(_screenWidth * 20 * sizeof(lv_color_t), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
         _buf2 = (lv_color_t *)heap_caps_malloc(_screenWidth * 20 * sizeof(lv_color_t), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
         
@@ -64,10 +64,10 @@ public:
             return;
         }
         
-        // Khởi tạo buffer vẽ
+        // Inisialisasi buffer gambar
         lv_disp_draw_buf_init(&_draw_buf, _buf1, _buf2, _screenWidth * 20);
         
-        // Khởi tạo driver display
+        // Inisialisasi driver display
         lv_disp_drv_init(&_disp_drv);
         _disp_drv.hor_res = _screenWidth;
         _disp_drv.ver_res = _screenHeight;
@@ -83,14 +83,14 @@ public:
         static uint32_t last_tick = 0;
         uint32_t current_tick = millis();
         
-        // Cập nhật tick của LVGL
+        // Memperbarui tick LVGL
         uint32_t tick_diff = current_tick - last_tick;
         if (tick_diff > 0) {
             lv_tick_inc(tick_diff);
             last_tick = current_tick;
         }
         
-        // Xử lý tasks LVGL
+        // Memproses tugas-tugas LVGL
         lv_timer_handler();
     }
     
@@ -99,7 +99,7 @@ public:
     }
     
     void setBacklight(bool on) {
-        // BLK di dây trực tiếp vào 3.3V (luôn bật)
+        // BLK disambungkan langsung ke 3.3V (selalu menyala)
     }
     
     static LVGL_Display& getInstance() {

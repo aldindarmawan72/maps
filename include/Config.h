@@ -7,7 +7,7 @@
 namespace Config {
   // Navigation settings
   constexpr bool NAVIGATION_ENABLED = true;
-  constexpr uint16_t NAV_UPDATE_INTERVAL = 2000; // ms - Tăng thời gian lên 2 giây để giảm tần suất cập nhật
+  constexpr uint16_t NAV_UPDATE_INTERVAL = 2000; // ms - Menaikkan waktu menjadi 2 detik untuk mengurangi frekuensi pembaruan
   constexpr uint16_t NAV_ALERT_DISTANCE = 100;   // m
   
   // LVGL update interval
