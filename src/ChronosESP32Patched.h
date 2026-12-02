@@ -440,6 +440,8 @@ private:
     ChronosScreen _screenConf = CS_240x240_128_CTF;
 
     Navigation _navigation;
+    uint8_t _navIconChunkMask = 0;
+    uint32_t _navIconPendingCrc = 0;
     MusicInfo _musicInfo;
     // Incremented on each music packet in the BLE callback task. The main loop
     // snapshots _musicInfo only when this changes (avoids UI reads while the

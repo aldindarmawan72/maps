@@ -22,6 +22,7 @@ class NavigationManagerLVGL {
 private:
   NavigationMode _navMode = NavigationMode::NAV_DISABLED;
   unsigned long _lastUpdateTime = 0;
+  uint32_t _lastIconVersion = 0;
   bool _needRedraw = false;
   bool _alertActive = false;
   unsigned long _alertStartTime = 0;
@@ -37,6 +38,42 @@ private:
   
   // Objek NavigationScreenLVGL
   NavigationScreenLVGL* _navScreen = nullptr;
+
+  static float parseDistanceMeters(const String& value) {
+    String text = value;
+    text.trim();
+    text.toLowerCase();
+    text.replace(",", ".");
+    if (text.length() == 0) {
+      return -1.0f;
+    }
+
+    float scale = 1.0f;
+    int cut = -1;
+    if (text.indexOf("km") >= 0) {
+      scale = 1000.0f;
+      cut = text.indexOf("km");
+    } else if (text.indexOf("mi") >= 0) {
+      scale = 1609.344f;
+      cut = text.indexOf("mi");
+    } else if (text.indexOf("ft") >= 0) {
+      scale = 0.3048f;
+      cut = text.indexOf("ft");
+    } else if (text.indexOf("m") >= 0) {
+      scale = 1.0f;
+      cut = text.indexOf("m");
+    }
+
+    if (cut >= 0) {
+      text = text.substring(0, cut);
+    }
+    text.trim();
+    float amount = text.toFloat();
+    if (amount <= 0.0f) {
+      return -1.0f;
+    }
+    return amount * scale;
+  }
   
 public:
   // Mengizinkan akses Chronos dari luar (untuk memulai ulang iklan)
@@ -144,6 +181,18 @@ public:
     if (_navMode == NavigationMode::NAV_DISABLED || !ChronosManager::getInstance().isConnected()) {
       return;
     }
+
+    // Ikon baru harus tampil segera, tanpa menunggu interval data navigasi.
+    const uint32_t iconVersion = ChronosManager::getInstance().getNavIconVersion();
+    if (iconVersion != _lastIconVersion) {
+      _lastIconVersion = iconVersion;
+      if (_navMode == NavigationMode::FULLSCREEN && _navScreen != nullptr &&
+          _navScreen->isScreenReady()) {
+        AppNavigation navData = ChronosManager::getInstance().getNavData();
+        _navData = navData;
+        drawFullscreenNavigation(navData);
+      }
+    }
     
     // Memperbarui waktu
     unsigned long currentTime = millis();
@@ -185,23 +234,22 @@ public:
       
       if (ChronosManager::getInstance().isNavigating()) {
         // Memeriksa jika ada perubahan dari data sebelumnya
-        bool dataChanged = (_navData.active != navData.active) || 
+        bool dataChanged = (_navData.active != navData.active) ||
+                          (_navData.isNavigation != navData.isNavigation) ||
                           (_navData.title != navData.title) ||
                           (_navData.directions != navData.directions) ||
-                          (_navData.distance != navData.distance);
+                          (_navData.distance != navData.distance) ||
+                          (_navData.eta != navData.eta) ||
+                          (_navData.duration != navData.duration) ||
+                          (_navData.hasIcon != navData.hasIcon) ||
+                          (_navData.iconCRC != navData.iconCRC);
         
         // Memeriksa jika perlu menampilkan peringatan belokan
-        float distance = 0;
-        bool validDistance = false;
-        
-        // Memeriksa format distance yang valid
-        if (navData.distance.length() > 0) {
-          char firstChar = navData.distance.charAt(0);
-          if (isDigit(firstChar) || firstChar == '.') {
-            distance = navData.distance.toFloat();
-            validDistance = true;
-          }
-        }
+        const String alertSource = navData.title.length() > 0
+                                       ? navData.title
+                                       : navData.distance;
+        const float distance = parseDistanceMeters(alertSource);
+        const bool validDistance = distance >= 0.0f;
         
         if (validDistance && distance <= Config::NAV_ALERT_DISTANCE && !_alertActive && navData.active) {
           _alertActive = true;

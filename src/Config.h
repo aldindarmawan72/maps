@@ -22,9 +22,9 @@ namespace Config {
 // WhatsApp notification overlay
 namespace ConfigWhatsApp {
   constexpr unsigned long SHOW_DURATION_MS = 4000; // popup tampil 4 detik
-  // Icon ID WhatsApp dari aplikasi Chronos. Bila tidak yakin, deteksi juga
-  // lewat kata kunci teks (lihat isWhatsAppNotification).
-  constexpr int ICON_ID_WHATSAPP = 20;
+  // Icon ID aplikasi Chronos: 0x0A = WhatsApp, 0x20 = WhatsApp Business.
+  constexpr int ICON_ID_WHATSAPP = 10;
+  constexpr int ICON_ID_WHATSAPP_BUSINESS = 32;
   // DEBUG: tampilkan overlay untuk SEMUA notifikasi (untuk verifikasi tampilan
   // dan melihat icon ID tiap app di Serial). Set false setelah dikonfigurasi.
   constexpr bool SHOW_ALL = false;

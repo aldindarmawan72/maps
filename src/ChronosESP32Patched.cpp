@@ -648,22 +648,29 @@ void ChronosESP32Patched::dataReceived() {
                                   uint32_t(_incomingData.data[9] << 8) | uint32_t(_incomingData.data[10]);
                     
                     if (pos < 3 && (_incomingData.length - 11) <= 96) { // Ensure pos is valid and data length is reasonable
+                        if (crc != _navIconPendingCrc) {
+                            _navIconPendingCrc = crc;
+                            _navIconChunkMask = 0;
+                        }
+
                         for (int i = 0; i < (_incomingData.length - 11); i++) {
                             if ((i + (96 * pos)) < ICON_DATA_SIZE) {
                                 _navigation.icon[i + (96 * pos)] = _incomingData.data[11 + i];
                             }
                         }
-                        
-                        _navigation.hasIcon = true;
-                        _navigation.iconCRC = crc;
-                        
-                        if (configurationReceivedCallback != nullptr) {
-                            configurationReceivedCallback(ConfigType::CF_NAV_ICON, pos, crc);
-                        }
-                        
-                        Serial.printf("Navigation Icon data, position: %d\n", pos);
-                        Serial.printf("Icon CRC: 0x%08X\n", crc);
+
+                        const uint8_t newMask = _navIconChunkMask | (uint8_t)(1u << pos);
                         Serial.printf("Nav icon part %d received, CRC: 0x%08X\n", pos, crc);
+                        if (_navIconChunkMask != 0x07 && newMask == 0x07) {
+                            _navigation.hasIcon = true;
+                            _navigation.iconCRC = crc;
+
+                            if (configurationReceivedCallback != nullptr) {
+                                configurationReceivedCallback(ConfigType::CF_NAV_ICON, pos, crc);
+                            }
+                            Serial.printf("Navigation icon complete, CRC: 0x%08X\n", crc);
+                        }
+                        _navIconChunkMask = newMask;
                     }
                 }
                 break;

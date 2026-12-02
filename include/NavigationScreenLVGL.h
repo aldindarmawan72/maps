@@ -39,6 +39,7 @@ private:
     // ---- header ----
     lv_obj_t* _headerBar = nullptr;
     lv_obj_t* _timeLabel = nullptr;
+    lv_obj_t* _speedLabel = nullptr;
     lv_obj_t* _bleDot = nullptr;
     lv_obj_t* _headerDivider = nullptr;
     uint32_t _bleDotColor = 0;
@@ -310,22 +311,44 @@ private:
         lv_obj_center(_navIcon);
     }
 
-    // Atur font & long-mode instruksi. Teks sudah di-sanitize sebelumnya.
+    // Atur font, posisi, dan long-mode instruksi. Teks sudah di-sanitize.
+    // Area instruksi: x=12 y=48 w=200 h=62 (di atas divider ETA).
     void applyDirectionStyle(const char* direction) {
         if (_directionLabel == nullptr) {
             return;
         }
-        const size_t len = strlen(direction);
-        lv_font_t* font = VietnameseFonts::getSemiboldSmallFont();
-        lv_label_long_mode_t mode = LV_LABEL_LONG_WRAP;
 
-        if (len <= 18) {
-            font = VietnameseFonts::getBoldFont();
-        } else if (len > 60) {
-            font = VietnameseFonts::getNormalFont();
-            mode = LV_LABEL_LONG_DOT;
+        static constexpr lv_coord_t kAreaX = 12;
+        static constexpr lv_coord_t kAreaY = 48;
+        static constexpr lv_coord_t kAreaW = 200;
+        static constexpr lv_coord_t kAreaH = 62;
+
+        lv_font_t* font = VietnameseFonts::getSemiboldSmallFont();
+
+        lv_point_t oneLine;
+        lv_txt_get_size(&oneLine, direction, font, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
+
+        lv_label_long_mode_t mode;
+        lv_coord_t y = kAreaY;
+
+        if (oneLine.x <= kAreaW) {
+            mode = LV_LABEL_LONG_CLIP;
+            y = kAreaY + (kAreaH - oneLine.y) / 2;
+            if (y < kAreaY) {
+                y = kAreaY;
+            }
+        } else {
+            lv_point_t wrapped;
+            lv_txt_get_size(&wrapped, direction, font, 0, 0, kAreaW, LV_TEXT_FLAG_NONE);
+            if (wrapped.y <= kAreaH) {
+                mode = LV_LABEL_LONG_WRAP;
+            } else {
+                mode = LV_LABEL_LONG_DOT;
+            }
         }
 
+        lv_obj_set_pos(_directionLabel, kAreaX, y);
+        lv_obj_set_size(_directionLabel, kAreaW, kAreaH);
         lv_obj_set_style_text_font(_directionLabel, font, LV_PART_MAIN);
         lv_label_set_long_mode(_directionLabel, mode);
     }
@@ -334,6 +357,7 @@ private:
         _bgImage = nullptr;
         _headerBar = nullptr;
         _timeLabel = nullptr;
+        _speedLabel = nullptr;
         _bleDot = nullptr;
         _headerDivider = nullptr;
         _heroCard = nullptr;
@@ -371,6 +395,15 @@ private:
         lv_obj_set_style_text_color(_timeLabel, lv_color_hex(NavColors::TextPrimaryHex), LV_PART_MAIN);
         lv_obj_set_pos(_timeLabel, 10, 1);
         lv_label_set_text(_timeLabel, "--:--");
+
+        // Kecepatan (kanan jam, hanya saat navigasi aktif)
+        _speedLabel = lv_label_create(_headerBar);
+        lv_obj_set_pos(_speedLabel, 88, 1);
+        lv_obj_set_size(_speedLabel, 120, 30);
+        lv_obj_set_style_text_font(_speedLabel, VietnameseFonts::getSemiboldSmallFont(), LV_PART_MAIN);
+        lv_obj_set_style_text_color(_speedLabel, lv_color_hex(NavColors::TextMutedHex), LV_PART_MAIN);
+        lv_label_set_long_mode(_speedLabel, LV_LABEL_LONG_CLIP);
+        lv_label_set_text(_speedLabel, "");
 
         // Dot status BLE (pengganti ETA di pojok kanan header)
         _bleDot = lv_obj_create(_headerBar);
@@ -627,6 +660,22 @@ public:
         setLabel(_timeLabel, timeBuf);
         setLabel(_homeClock, timeBuf);
 
+        // ---- kecepatan di samping jam (hanya saat navigasi) ----
+        char speedRaw[48];
+        char speedBuf[48];
+        speedRaw[0] = '\0';
+        speedBuf[0] = '\0';
+        if (isActive) {
+            const char* src = _navData.speed.c_str();
+            if (src[0] != '\0') {
+                strncpy(speedRaw, src, sizeof(speedRaw) - 1);
+                speedRaw[sizeof(speedRaw) - 1] = '\0';
+            }
+        }
+        sanitizeText(speedRaw, speedBuf, sizeof(speedBuf));
+        setLabel(_speedLabel, speedBuf);
+        setVisible(_speedLabel, isActive && speedBuf[0] != '\0');
+
         // ---- dot BLE (hanya ubah bila status berubah) ----
         if (_bleDot != nullptr) {
             const bool bleConnected = ChronosManager::getInstance().isConnected();
@@ -669,7 +718,7 @@ public:
         }
 #endif
 
-        // ---- jarak + instruksi manuver, disanitasi ----
+        // ---- jarak per belokan + instruksi manuver, disanitasi ----
         char dirRaw[200];
         char dirBuf[200];
         char distRaw[64];
@@ -683,7 +732,7 @@ public:
             }
             strncpy(dirRaw, src, sizeof(dirRaw) - 1);
             dirRaw[sizeof(dirRaw) - 1] = '\0';
-            strncpy(distRaw, _navData.distance.c_str(), sizeof(distRaw) - 1);
+            strncpy(distRaw, _navData.title.c_str(), sizeof(distRaw) - 1);
             distRaw[sizeof(distRaw) - 1] = '\0';
         }
         sanitizeText(dirRaw, dirBuf, sizeof(dirBuf));
@@ -698,9 +747,11 @@ public:
             setLabel(_distanceLabel, "");
         }
 
-        // ---- ETA (di dalam kartu, di-sanitasi) ----
-        char etaRaw[96];
-        char etaBuf[96];
+        // ---- ETA + sisa jarak total (di dalam kartu, di-sanitasi) ----
+        char etaCore[96];
+        char etaRaw[160];
+        char etaBuf[160];
+        etaCore[0] = '\0';
         etaRaw[0] = '\0';
         if (isActive) {
             String eta = _navData.eta;
@@ -709,13 +760,27 @@ public:
             }
             if (eta.length() > 0) {
                 if (eta.startsWith("Tiba")) {
-                    strncpy(etaRaw, eta.c_str(), sizeof(etaRaw) - 1);
+                    strncpy(etaCore, eta.c_str(), sizeof(etaCore) - 1);
                 } else {
-                    snprintf(etaRaw, sizeof(etaRaw), "Tiba %s", eta.c_str());
+                    snprintf(etaCore, sizeof(etaCore), "Tiba %s", eta.c_str());
                 }
             } else if (_navData.duration.length() > 0) {
-                snprintf(etaRaw, sizeof(etaRaw), "Tiba dalam %s", _navData.duration.c_str());
+                snprintf(etaCore, sizeof(etaCore), "Tiba dalam %s", _navData.duration.c_str());
+            }
+            etaCore[sizeof(etaCore) - 1] = '\0';
+
+            if (_navData.distance.length() > 0) {
+                if (etaCore[0] != '\0') {
+                    snprintf(etaRaw, sizeof(etaRaw), "%s | Sisa %s",
+                             etaCore, _navData.distance.c_str());
+                } else {
+                    snprintf(etaRaw, sizeof(etaRaw), "Sisa %s",
+                             _navData.distance.c_str());
+                }
             } else {
+                snprintf(etaRaw, sizeof(etaRaw), "%s", etaCore);
+            }
+            if (etaRaw[0] == '\0') {
                 strncpy(etaRaw, "--", sizeof(etaRaw) - 1);
             }
             etaRaw[sizeof(etaRaw) - 1] = '\0';
