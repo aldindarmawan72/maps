@@ -35,3 +35,6 @@ src/ChronosManager_old.h
 src/chronos_test.cpp
 src/ChronosESP32Fixed.h
 src/NavSettings.h
+
+# Local secrets
+include/Secrets.h

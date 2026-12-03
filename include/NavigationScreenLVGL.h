@@ -2,6 +2,7 @@
 #define NAVIGATION_SCREEN_LVGL_H
 
 #include <Arduino.h>
+#include <WiFi.h>
 #include <lvgl.h>
 #include "LVGL_Config.h"
 #include "NavColors.h"
@@ -41,15 +42,17 @@ private:
     lv_obj_t* _timeLabel = nullptr;
     lv_obj_t* _weatherIconBox = nullptr;
     lv_obj_t* _weatherTemp = nullptr;
-    lv_obj_t* _bleBars[4] = {nullptr, nullptr, nullptr, nullptr};
+    lv_obj_t* _wifiBars[4] = {nullptr, nullptr, nullptr, nullptr};
+    lv_obj_t* _wifiDot = nullptr;
     lv_obj_t* _bleDot = nullptr;
     lv_obj_t* _headerDivider = nullptr;
     uint32_t _bleDotColor = 0;
     bool _bleDotInitialized = false;
+    bool _wifiDotVisible = false;
     int _lastWeatherCode = -999;
     int _lastWeatherTemp = -999;
-    int _lastBleLevel = -1;
-    uint32_t _lastRssiMs = 0;
+    int _lastWifiLevel = -1;
+    uint32_t _lastWifiRssiMs = 0;
 
     // ---- manoeuvre card ----
     lv_obj_t* _heroCard = nullptr;
@@ -62,8 +65,11 @@ private:
     lv_obj_t* _totalDistLabel = nullptr;
 
     // ---- HOME / idle ----
+    lv_obj_t* _homeDate = nullptr;
     lv_obj_t* _homeClock = nullptr;
+    lv_obj_t* _homeAccent = nullptr;
     lv_obj_t* _homeHint = nullptr;
+    uint32_t _lastDateKey = 0xFFFFFFFF;
 
     // ---- now playing (kotak musik terpisah di bawah kartu) ----
     lv_obj_t* _musicBox = nullptr;
@@ -446,12 +452,14 @@ private:
         _weatherIconBox = nullptr;
         _weatherTemp = nullptr;
         for (int i = 0; i < 4; i++) {
-            _bleBars[i] = nullptr;
+            _wifiBars[i] = nullptr;
         }
         _lastWeatherCode = -999;
         _lastWeatherTemp = -999;
-        _lastBleLevel = -1;
-        _lastRssiMs = 0;
+        _lastWifiLevel = -1;
+        _lastWifiRssiMs = 0;
+        _wifiDot = nullptr;
+        _wifiDotVisible = false;
         _bleDot = nullptr;
         _headerDivider = nullptr;
         _heroCard = nullptr;
@@ -462,8 +470,11 @@ private:
         _etaDivider = nullptr;
         _etaLabel = nullptr;
         _totalDistLabel = nullptr;
+        _homeDate = nullptr;
         _homeClock = nullptr;
+        _homeAccent = nullptr;
         _homeHint = nullptr;
+        _lastDateKey = 0xFFFFFFFF;
         _musicBox = nullptr;
         _musicIcon = nullptr;
         _musicLabel = nullptr;
@@ -510,19 +521,30 @@ private:
         lv_label_set_text(_weatherTemp, "");
         lv_obj_add_flag(_weatherTemp, LV_OBJ_FLAG_HIDDEN);
 
-        // Kualitas sinyal BLE: 4 bar, diisi sesuai RSSI
+        // Kualitas sinyal WiFi: 4 bar, diisi sesuai RSSI
         const lv_coord_t barHeights[4] = {5, 8, 11, 14};
         for (int i = 0; i < 4; i++) {
-            _bleBars[i] = lv_obj_create(_headerBar);
-            lv_obj_set_size(_bleBars[i], 4, barHeights[i]);
-            lv_obj_set_pos(_bleBars[i], 166 + i * 6, 31 - barHeights[i]);
-            lv_obj_set_style_bg_color(_bleBars[i], lv_color_hex(NavColors::BorderHex), LV_PART_MAIN);
-            lv_obj_set_style_bg_opa(_bleBars[i], 255, LV_PART_MAIN);
-            lv_obj_set_style_border_width(_bleBars[i], 0, LV_PART_MAIN);
-            lv_obj_set_style_radius(_bleBars[i], 1, LV_PART_MAIN);
-            lv_obj_set_style_pad_all(_bleBars[i], 0, LV_PART_MAIN);
-            lv_obj_clear_flag(_bleBars[i], LV_OBJ_FLAG_SCROLLABLE);
+            _wifiBars[i] = lv_obj_create(_headerBar);
+            lv_obj_set_size(_wifiBars[i], 4, barHeights[i]);
+            lv_obj_set_pos(_wifiBars[i], 166 + i * 6, 24 - barHeights[i]);
+            lv_obj_set_style_bg_color(_wifiBars[i], lv_color_hex(NavColors::BorderHex), LV_PART_MAIN);
+            lv_obj_set_style_bg_opa(_wifiBars[i], 255, LV_PART_MAIN);
+            lv_obj_set_style_border_width(_wifiBars[i], 0, LV_PART_MAIN);
+            lv_obj_set_style_radius(_wifiBars[i], 1, LV_PART_MAIN);
+            lv_obj_set_style_pad_all(_wifiBars[i], 0, LV_PART_MAIN);
+            lv_obj_clear_flag(_wifiBars[i], LV_OBJ_FLAG_SCROLLABLE);
         }
+
+        _wifiDot = lv_obj_create(_headerBar);
+        lv_obj_set_size(_wifiDot, 10, 10);
+        lv_obj_set_pos(_wifiDot, 200, 12);
+        lv_obj_set_style_radius(_wifiDot, LV_RADIUS_CIRCLE, LV_PART_MAIN);
+        lv_obj_set_style_bg_color(_wifiDot, lv_color_hex(NavColors::WifiConnectedHex), LV_PART_MAIN);
+        lv_obj_set_style_bg_opa(_wifiDot, 255, LV_PART_MAIN);
+        lv_obj_set_style_border_width(_wifiDot, 0, LV_PART_MAIN);
+        lv_obj_set_style_pad_all(_wifiDot, 0, LV_PART_MAIN);
+        lv_obj_clear_flag(_wifiDot, LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_add_flag(_wifiDot, LV_OBJ_FLAG_HIDDEN);
 
         // Dot status BLE (pengganti ETA di pojok kanan header)
         _bleDot = lv_obj_create(_headerBar);
@@ -617,22 +639,42 @@ private:
         }
     }
 
-    // HOME: jam besar + hint "Tidak ada navigasi". Tidak ada kartu.
+    // HOME: tanggal + jam besar + aksen + hint "Tidak ada navigasi".
     void createHomeUI() {
+        _homeDate = lv_label_create(_screen);
+        lv_obj_set_size(_homeDate, 240, 31);
+        lv_obj_set_pos(_homeDate, 0, 50);
+        lv_obj_set_style_text_font(_homeDate, VietnameseFonts::getNormalFont(), LV_PART_MAIN);
+        lv_obj_set_style_text_color(_homeDate, lv_color_hex(NavColors::TextFaintHex), LV_PART_MAIN);
+        lv_obj_set_style_text_align(_homeDate, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
+        lv_obj_set_style_text_letter_space(_homeDate, 1, LV_PART_MAIN);
+        lv_label_set_long_mode(_homeDate, LV_LABEL_LONG_CLIP);
+        lv_label_set_text(_homeDate, "");
+
         _homeClock = lv_label_create(_screen);
         lv_obj_set_size(_homeClock, 240, 49);
-        lv_obj_set_pos(_homeClock, 0, 70);
+        lv_obj_set_pos(_homeClock, 0, 82);
         lv_obj_set_style_text_font(_homeClock, VietnameseFonts::getNumberBoldFont(), LV_PART_MAIN);
         lv_obj_set_style_text_color(_homeClock, lv_color_hex(NavColors::TextPrimaryHex), LV_PART_MAIN);
         lv_obj_set_style_text_align(_homeClock, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
         lv_label_set_long_mode(_homeClock, LV_LABEL_LONG_CLIP);
         lv_label_set_text(_homeClock, "--:--");
 
+        _homeAccent = lv_obj_create(_screen);
+        lv_obj_set_size(_homeAccent, 20, 2);
+        lv_obj_set_pos(_homeAccent, 110, 135);
+        lv_obj_set_style_bg_color(_homeAccent, lv_color_hex(NavColors::AccentSoftHex), LV_PART_MAIN);
+        lv_obj_set_style_bg_opa(_homeAccent, 255, LV_PART_MAIN);
+        lv_obj_set_style_border_width(_homeAccent, 0, LV_PART_MAIN);
+        lv_obj_set_style_radius(_homeAccent, 1, LV_PART_MAIN);
+        lv_obj_set_style_pad_all(_homeAccent, 0, LV_PART_MAIN);
+        lv_obj_clear_flag(_homeAccent, LV_OBJ_FLAG_SCROLLABLE);
+
         _homeHint = lv_label_create(_screen);
         lv_obj_set_size(_homeHint, 240, 31);
-        lv_obj_set_pos(_homeHint, 0, 126);
+        lv_obj_set_pos(_homeHint, 0, 143);
         lv_obj_set_style_text_font(_homeHint, VietnameseFonts::getNormalFont(), LV_PART_MAIN);
-        lv_obj_set_style_text_color(_homeHint, lv_color_hex(NavColors::TextFaintHex), LV_PART_MAIN);
+        lv_obj_set_style_text_color(_homeHint, lv_color_hex(NavColors::TextMutedHex), LV_PART_MAIN);
         lv_obj_set_style_text_align(_homeHint, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
         lv_label_set_long_mode(_homeHint, LV_LABEL_LONG_CLIP);
         lv_label_set_text(_homeHint, "Tidak ada navigasi");
@@ -667,8 +709,10 @@ private:
         setVisible(_etaLabel, navActive);
         setVisible(_totalDistLabel, navActive);
 
-        // HOME: jam besar + hint hanya saat TIDAK ada navigasi.
+        // HOME: tanggal + jam besar + hint hanya saat TIDAK ada navigasi.
+        setVisible(_homeDate, !navActive);
         setVisible(_homeClock, !navActive);
+        setVisible(_homeAccent, !navActive);
         setVisible(_homeHint, !navActive);
 
         // Header jam kecil: sembunyikan di HOME (agar tidak ada dua jam).
@@ -787,12 +831,35 @@ public:
         const bool isActive = _navData.active && _navData.isNavigation;
 
         // ---- jam kecil header + jam besar HOME (format sama) ----
+        auto& chronos = ChronosManager::getInstance().getChronos();
         char timeBuf[12];
-        const int hour = ChronosManager::getInstance().getChronos().getHour();
-        const int minute = ChronosManager::getInstance().getChronos().getMinute();
+        const int hour = chronos.getHour();
+        const int minute = chronos.getMinute();
         snprintf(timeBuf, sizeof(timeBuf), "%d:%02d", hour, minute);
         setLabel(_timeLabel, timeBuf);
         setLabel(_homeClock, timeBuf);
+
+        const int year = chronos.getYear();
+        const int month = chronos.getMonth();
+        const int day = chronos.getDay();
+        const uint32_t dateKey = ((uint32_t)year << 16) | ((uint32_t)month << 8) | (uint32_t)day;
+        if (dateKey != _lastDateKey) {
+            _lastDateKey = dateKey;
+            if (year >= 2024 && month >= 1 && month <= 12) {
+                static const char* const kDays[] = {
+                    "Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"};
+                static const char* const kMonths[] = {
+                    "Jan", "Feb", "Mar", "Apr", "Mei", "Jun",
+                    "Jul", "Agu", "Sep", "Okt", "Nov", "Des"};
+                const int dow = chronos.getDayofWeek();
+                char dateBuf[32];
+                snprintf(dateBuf, sizeof(dateBuf), "%s, %d %s",
+                         kDays[dow >= 0 && dow < 7 ? dow : 0], day, kMonths[month - 1]);
+                setLabel(_homeDate, dateBuf);
+            } else {
+                setLabel(_homeDate, "");
+            }
+        }
 
         // ---- cuaca (ikon + suhu) di header ----
         if (ChronosManager::getInstance().hasWeather()) {
@@ -814,31 +881,37 @@ public:
             setVisible(_weatherTemp, false);
         }
 
-        // ---- kualitas sinyal BLE (per 1 detik) ----
+        // ---- kualitas sinyal WiFi (per 1 detik) ----
         const uint32_t nowMs = millis();
-        if (nowMs - _lastRssiMs >= 1000) {
-            _lastRssiMs = nowMs;
-            const int rssi = ChronosManager::getInstance().getBleRssi();
+        const bool wifiConnected = (WiFi.status() == WL_CONNECTED);
+        if (nowMs - _lastWifiRssiMs >= 1000) {
+            _lastWifiRssiMs = nowMs;
+            const int rssi = wifiConnected ? WiFi.RSSI() : 0;
             int level = 0;
-            if (rssi != 0) {
-                if (rssi >= -60) {
+            if (wifiConnected) {
+                if (rssi >= -55) {
                     level = 4;
-                } else if (rssi >= -70) {
+                } else if (rssi >= -65) {
                     level = 3;
-                } else if (rssi >= -80) {
+                } else if (rssi >= -75) {
                     level = 2;
-                } else if (rssi >= -90) {
+                } else if (rssi >= -85) {
                     level = 1;
                 }
             }
-            if (level != _lastBleLevel) {
-                _lastBleLevel = level;
+            if (level != _lastWifiLevel) {
+                _lastWifiLevel = level;
                 for (int i = 0; i < 4; i++) {
-                    const uint32_t color = (i < level) ? NavColors::BleConnectedHex
+                    const uint32_t color = (i < level) ? NavColors::WifiConnectedHex
                                                        : NavColors::BorderHex;
-                    lv_obj_set_style_bg_color(_bleBars[i], lv_color_hex(color), LV_PART_MAIN);
+                    lv_obj_set_style_bg_color(_wifiBars[i], lv_color_hex(color), LV_PART_MAIN);
                 }
             }
+        }
+
+        if (_wifiDot != nullptr && wifiConnected != _wifiDotVisible) {
+            _wifiDotVisible = wifiConnected;
+            setVisible(_wifiDot, wifiConnected);
         }
 
         // ---- dot BLE (hanya ubah bila status berubah) ----

@@ -9,6 +9,11 @@
 #include "NavigationManagerLVGL.h"
 #include "BLEStatusOverlay.h"
 #include "WhatsAppOverlay.h"
+#include "WebControl.h"
+#include "HomeScreenLGFX.h"
+
+int weatherTemp = 29;
+String weatherDesc = "Berawan";
 
 // ===== CONFIG =====
 namespace Config {
@@ -173,6 +178,7 @@ private:
   bool _navAlertShown = false;
   unsigned long _navIdleStartTime = 0;
   bool _navIdleTimerActive = false;
+  bool _webOverride = false;
 
   // Siklus IDLE_VIDEO (1 putaran) <-> HOME (15 detik) saat musik aktif
   unsigned long _homeStartTime = 0;
@@ -302,6 +308,55 @@ public:
   PlayerMode getMode() {
     return _currentMode;
   }
+
+  // Mengatur mode dari halaman web kontrol.
+  void setWebMode(int mode) {
+    extern bool navigationInitialized;
+    if (!navigationInitialized) {
+      return;
+    }
+
+    auto& navManager = NavigationManagerLVGL::getInstance();
+
+    switch (mode) {
+      case 0: // Auto: kembalikan kontrol ke logika BLE/musik/navigasi.
+        _webOverride = false;
+        _navIdleTimerActive = false;
+        _homeTimerActive = false;
+        Serial.println("[WEB] mode AUTO");
+        break;
+
+      case 1: // Video idle.
+        _webOverride = true;
+        enterVideoLoop("web");
+        Serial.println("[WEB] mode VIDEO");
+        break;
+
+      case 2: // Jam / HOME.
+        _webOverride = true;
+        enterHome("web");
+        Serial.println("[WEB] mode JAM");
+        break;
+
+      case 3: // Paksa layar navigasi.
+        _webOverride = true;
+        setMode(PlayerMode::NAVIGATING);
+        navManager.setHomeMode(false);
+        navManager.setDisplaySuspended(false);
+        ensureFullscreen(navManager);
+        navManager.drawFullscreenNavigation(ChronosManager::getInstance().getNavData());
+        Serial.println("[WEB] mode NAVIGASI");
+        break;
+
+      case 4:
+        Serial.println("[WEB] restart");
+        ESP.restart();
+        break;
+
+      default:
+        break;
+    }
+  }
   
 private:
   // Sumber status musik (sama dengan UI): judul ada & tidak pause.
@@ -328,10 +383,7 @@ private:
 
     auto& navManager = NavigationManagerLVGL::getInstance();
     navManager.setHomeMode(true);
-    navManager.setDisplaySuspended(false);
-    ensureFullscreen(navManager);
     setMode(PlayerMode::HOME);
-    navManager.drawFullscreenNavigation(ChronosManager::getInstance().getNavData());
 
     Serial.printf("[STATE] %d -> HOME (%s), tampil %lus\n", (int)prev, reason,
                   (unsigned long)(Config::HOME_DISPLAY_MS / 1000));
@@ -370,6 +422,10 @@ private:
       return; // Jika belum diinisialisasi, lakukan apa pun
     }
 
+    if (_webOverride) {
+      return;
+    }
+
     auto& navManager = NavigationManagerLVGL::getInstance();
     auto& chronosManager = ChronosManager::getInstance();
 
@@ -400,6 +456,7 @@ private:
         Serial.println("State: BLE terputus -> PLAYING/IDLE_VIDEO");
       }
 
+      navManager.setHomeMode(false);
       if (navManager.getNavigationMode() != NavigationMode::NAV_DISABLED) {
         navManager.toggleNavigationMode();
       }
@@ -452,11 +509,6 @@ private:
       _navIdleTimerActive = false;
 
       if (_currentMode == PlayerMode::HOME) {
-        // Ganti lagu tidak me-reset timer; cukup refresh teks & layar.
-        navManager.setDisplaySuspended(false);
-        ensureFullscreen(navManager);
-        navManager.drawFullscreenNavigation(chronosManager.getNavData());
-
         if (_homeTimerActive && currentTime - _homeStartTime >= Config::HOME_DISPLAY_MS) {
           enterVideoLoop("HOME 15s selesai");
         }
@@ -476,9 +528,6 @@ private:
     if (_currentMode == PlayerMode::HOME) {
       // Beri tenggang singkat: metadata musik kadang kosong sesaat saat update.
       if (currentTime - lastMusicSeenTime < 3000) {
-        navManager.setDisplaySuspended(false);
-        ensureFullscreen(navManager);
-        navManager.drawFullscreenNavigation(chronosManager.getNavData());
         return;
       }
 
@@ -500,11 +549,8 @@ private:
         setMode(PlayerMode::NAVIGATING);
       }
 
-      // Layar tunggu: tampilkan HOME (jam besar) tanpa musik bila belum ada.
+      // Layar tunggu: tampilkan HOME tanpa musik bila belum ada.
       navManager.setHomeMode(true);
-      navManager.setDisplaySuspended(false);
-      ensureFullscreen(navManager);
-      navManager.drawFullscreenNavigation(chronosManager.getNavData());
 
       Serial.println("State: BLE terhubung, menunggu navigasi maks 10s (HOME)");
     } else if (currentTime - _navIdleStartTime >= Config::NAV_IDLE_TIMEOUT_MS) {
@@ -512,14 +558,11 @@ private:
         setMode(PlayerMode::PLAYING);
         Serial.println("State: tidak ada navigasi dalam 10s -> PLAYING/IDLE_VIDEO");
       }
+      navManager.setHomeMode(false);
       navManager.setDisplaySuspended(true);
     } else {
-      // Masih menunggu: pastikan layar tunggu (HOME) tetap tampil.
       if (_currentMode == PlayerMode::NAVIGATING) {
         navManager.setHomeMode(true);
-        navManager.setDisplaySuspended(false);
-        ensureFullscreen(navManager);
-        navManager.drawFullscreenNavigation(chronosManager.getNavData());
       }
     }
   }
@@ -554,6 +597,39 @@ public:
 
 // Variabel global untuk melacak status inisialisasi Navigation
 bool navigationInitialized = false;
+
+static void handleWebCommand(int command) {
+  Serial.printf("[WEB] perintah %d\n", command);
+  VideoPlayer::getInstance().setWebMode(command);
+}
+
+static String webStatusJson() {
+  const PlayerMode mode = VideoPlayer::getInstance().getMode();
+  const char* modeName = "STOP";
+  switch (mode) {
+    case PlayerMode::PLAYING: modeName = "VIDEO"; break;
+    case PlayerMode::PAUSED: modeName = "PAUSE"; break;
+    case PlayerMode::NAVIGATING: modeName = "NAV"; break;
+    case PlayerMode::HOME: modeName = "HOME"; break;
+    default: break;
+  }
+
+  const bool ble = ChronosManager::getInstance().isConnected();
+  const bool sta = (WiFi.status() == WL_CONNECTED);
+  const bool ap = (WiFi.getMode() == WIFI_AP);
+  const char* net = sta ? "STA" : (ap ? "AP" : "OFF");
+  String ip = sta ? WiFi.localIP().toString()
+                  : (ap ? WiFi.softAPIP().toString() : String("-"));
+  const int rssi = sta ? WiFi.RSSI() : 0;
+
+  char json[192];
+  snprintf(json, sizeof(json),
+           "{\"mode\":\"%s\",\"ble\":%s,\"net\":\"%s\",\"rssi\":%d,"
+           "\"ip\":\"%s\",\"heap\":%u,\"uptime\":%lu}",
+           modeName, ble ? "true" : "false", net, rssi, ip.c_str(),
+           (unsigned)ESP.getFreeHeap(), (unsigned long)(millis() / 1000UL));
+  return String(json);
+}
 
 static void printCoreDumpSummary() {
 #if CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH && CONFIG_ESP_COREDUMP_DATA_FORMAT_ELF
@@ -635,12 +711,27 @@ void setup() {
   
   // Menginisialisasi video player
   VideoPlayer::getInstance().init();
+
+  HomeScreenLGFX::getInstance().init();
+
+  if (ConfigWeb::ENABLED) {
+    WebControl::getInstance().init(
+        ConfigWeb::AP_SSID, ConfigWeb::AP_PASSWORD,
+        ConfigWeb::STA_SSID, ConfigWeb::STA_PASSWORD,
+        WEB_USE_STA != 0, ConfigWeb::STA_CONNECT_TIMEOUT_MS,
+        handleWebCommand);
+    WebControl::getInstance().setStatusProvider(webStatusJson);
+  }
+
+  configTime(ConfigHome::GMT_OFFSET, 0, "pool.ntp.org", "time.google.com");
   
   Serial.println("Initialization complete - system ready");
 }
 
 void loop() {
   feedLoopWDT();
+
+  WebControl::getInstance().update();
 
   static bool coreDumpPrinted = false;
   if (!coreDumpPrinted && millis() >= 6000) {
@@ -718,6 +809,18 @@ void loop() {
   
   // Memperbarui video player
   VideoPlayer::getInstance().update();
+
+  if (navigationInitialized) {
+    auto& navManager = NavigationManagerLVGL::getInstance();
+    if (navManager.isHomeMode()) {
+      LVGL_Display::getInstance().setDirectHomeActive(true);
+      HomeScreenLGFX::getInstance().show();
+      HomeScreenLGFX::getInstance().update();
+    } else {
+      LVGL_Display::getInstance().setDirectHomeActive(false);
+      HomeScreenLGFX::getInstance().hide();
+    }
+  }
 
   // Overlay notifikasi WhatsApp: update tiap loop. Kartu dirender di
   // lv_layer_top sehingga selalu berada di atas konten, dan frame video

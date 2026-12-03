@@ -314,6 +314,9 @@ public:
   }
 
   void setDisplaySuspended(bool suspended) {
+    if (!suspended && _homeMode) {
+      return;
+    }
     if (_displaySuspended == suspended) {
       return;
     }
@@ -395,6 +398,9 @@ public:
   
   // Menampilkan navigasi layar penuh menggunakan NavigationScreenLVGL
   void drawFullscreenNavigation(const AppNavigation& navData) {
+    if (_homeMode) {
+      return;
+    }
     if (_displaySuspended) {
       return;
     }

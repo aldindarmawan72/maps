@@ -17,6 +17,34 @@ namespace Config {
   constexpr unsigned long HOME_DISPLAY_MS = 15000; // 15 s HOME display per cycle
 }
 
+// Home screen
+namespace ConfigHome {
+  constexpr long GMT_OFFSET = 7 * 3600;
+  constexpr const char* BACKEND_URL = "http://192.168.1.10:3000/health";
+  constexpr unsigned long BACKEND_PING_MS = 15000;
+  constexpr uint32_t BACKEND_TIMEOUT_MS = 2000;
+}
+
+#if __has_include("Secrets.h")
+#include "Secrets.h"
+#endif
+#ifndef SECRET_WIFI_SSID
+#define SECRET_WIFI_SSID "YOUR_WIFI"
+#endif
+#ifndef SECRET_WIFI_PASSWORD
+#define SECRET_WIFI_PASSWORD "YOUR_PASSWORD"
+#endif
+
+// WiFi web control
+namespace ConfigWeb {
+  constexpr bool ENABLED = true;
+  constexpr const char* AP_SSID = "ArviWatch";
+  constexpr const char* AP_PASSWORD = "12345678";
+  constexpr const char* STA_SSID = SECRET_WIFI_SSID;
+  constexpr const char* STA_PASSWORD = SECRET_WIFI_PASSWORD;
+  constexpr unsigned long STA_CONNECT_TIMEOUT_MS = 30000;
+}
+
 // WhatsApp notification overlay
 namespace ConfigWhatsApp {
   constexpr unsigned long SHOW_DURATION_MS = 4000; // popup tampil 4 detik

@@ -14,13 +14,12 @@
 // ----------------------------------------------------------------------------
 // Menampilkan popup notifikasi WhatsApp selama beberapa detik di atas konten
 // yang sedang tampil, lalu hilang otomatis. Notifikasi masuk dari task NimBLE
-// BLE dipush ke antrean thread-safe di sini, lalu dikonsumsi di loop utama
-// (LVGL hanya boleh disentuh dari loop utama).
+// BLE disimpan sebagai satu slot terbaru yang thread-safe, lalu dikonsumsi di
+// loop utama (LVGL hanya boleh disentuh dari loop utama).
 // ============================================================================
 
 class WhatsAppOverlay {
 private:
-    static constexpr uint8_t QUEUE_SIZE = 4;
     static constexpr size_t TEXT_MAX = 160;
 
     struct Item {
@@ -28,9 +27,8 @@ private:
         char message[TEXT_MAX];
     };
 
-    Item _queue[QUEUE_SIZE];
-    volatile uint8_t _head = 0;
-    volatile uint8_t _tail = 0;
+    Item _pending;
+    volatile bool _hasPending = false;
     portMUX_TYPE _mux = portMUX_INITIALIZER_UNLOCKED;
 
     lv_obj_t* _card = nullptr;
@@ -42,14 +40,10 @@ private:
     bool _showing = false;
     unsigned long _showStartTime = 0;
 
-    // Antrean untuk menampilkan yang sudah di-dequeue di loop utama.
+    // Notifikasi terbaru yang sedang ditampilkan.
     Item _current;
 
     WhatsAppOverlay() {}
-
-    static uint8_t nextIndex(uint8_t i) {
-        return (uint8_t)((i + 1) % QUEUE_SIZE);
-    }
 
     void buildUI() {
         if (_card != nullptr) {
@@ -210,22 +204,15 @@ public:
         sanitize(n.message.c_str(), item.message, sizeof(item.message));
 
         portENTER_CRITICAL(&_mux);
-        uint8_t next = nextIndex(_head);
-        if (next != _tail) {
-            _queue[_head] = item;
-            _head = next;
-        } else {
-            // Antrean penuh: buang yang terlama agar notifikasi terbaru tetap tampil.
-            _tail = nextIndex(_tail);
-            _queue[_head] = item;
-            _head = next;
-        }
+        // Hanya simpan notifikasi terbaru; yang lama langsung diganti.
+        _pending = item;
+        _hasPending = true;
         portEXIT_CRITICAL(&_mux);
     }
 
     bool hasPending() {
         portENTER_CRITICAL(&_mux);
-        bool pending = (_head != _tail);
+        bool pending = _hasPending;
         portEXIT_CRITICAL(&_mux);
         return pending;
     }
@@ -235,32 +222,32 @@ public:
         unsigned long now = millis();
         const unsigned long duration = ConfigWhatsApp::SHOW_DURATION_MS;
 
+        // Notifikasi terbaru selalu menggantikan popup yang sedang tampil,
+        // sehingga yang lama tidak ditampilkan satu per satu.
+        Item item;
+        bool have = false;
+        portENTER_CRITICAL(&_mux);
+        if (_hasPending) {
+            item = _pending;
+            _hasPending = false;
+            have = true;
+        }
+        portEXIT_CRITICAL(&_mux);
+
+        if (have) {
+            _current = item;
+            if (_card == nullptr) {
+                buildUI();
+            }
+            renderCurrent();
+            _showing = true;
+            _showStartTime = now;
+            return;
+        }
+
         // Selesaikan popup yang sedang tampil.
         if (_showing && now - _showStartTime >= duration) {
             hideCard();
-        }
-
-        // Ambil antrean berikutnya bila tidak sedang menampilkan.
-        if (!_showing) {
-            Item item;
-            bool have = false;
-            portENTER_CRITICAL(&_mux);
-            if (_head != _tail) {
-                item = _queue[_tail];
-                _tail = nextIndex(_tail);
-                have = true;
-            }
-            portEXIT_CRITICAL(&_mux);
-
-            if (have) {
-                _current = item;
-                if (_card == nullptr) {
-                    buildUI();
-                }
-                renderCurrent();
-                _showing = true;
-                _showStartTime = now;
-            }
         }
     }
 

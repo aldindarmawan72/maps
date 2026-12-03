@@ -13,6 +13,7 @@ private:
     lv_color_t *_buf1 = nullptr;
     lv_color_t *_buf2 = nullptr;
     lv_disp_drv_t _disp_drv;
+    bool _directHomeActive = false;
     static const uint32_t _screenWidth = 240;
     static const uint32_t _screenHeight = 240;
     
@@ -90,8 +91,20 @@ public:
             last_tick = current_tick;
         }
         
+        if (_directHomeActive) {
+            return;
+        }
+
         // Memproses tugas-tugas LVGL
         lv_timer_handler();
+    }
+
+    void setDirectHomeActive(bool active) {
+        _directHomeActive = active;
+    }
+
+    bool isDirectHomeActive() const {
+        return _directHomeActive;
     }
     
     LGFX* getTft() {
